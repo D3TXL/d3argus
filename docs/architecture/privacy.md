@@ -11,7 +11,7 @@ Local-first is not the same as offline. If you configure a remote LLM provider, 
 | Deterministic (no providers) | Never | Never | Only commands you run explicitly: advisory database updates, tool installs |
 | `--offline` | Never | Never | None attempted. See the enforcement limits below. |
 | With providers | Redacted context slices for the roles that run | Candidate findings sent to the reviewer role | Configured provider endpoints only |
-| Dashboard chat, local model | Masked code excerpts already in the audit's findings | The audit summary | Ollama on a loopback address only |
+| Chat in the app, local model | Masked code excerpts already in the audit's findings | The audit summary | LM Studio or Ollama on a loopback address only |
 | Dashboard chat, cloud model | Masked code excerpts already in the audit's findings | The audit summary, after you accept its preview | `api.anthropic.com` or `api.openai.com` only |
 
 There is no telemetry, no crash reporting and no update check unless you invoke one. Advisory databases are only downloaded when you pass `--update-advisories` (or enable `scanners.update_advisories`).

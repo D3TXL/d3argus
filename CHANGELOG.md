@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- `d3argus app`: the interface in its own native window (pywebview), with a native folder picker, and `packaging/macos/build.sh` to build `d3argus.app` with an icon. `--page` opens it on a given page.
+- Command Center: the whole audit on one screen (analyzers and run times, findings by class and severity, the finding ladder, routes by prefix, the operations log, a live ticker) around an animated view that carries one node per finding and one tick per route.
+- Live operations: while an audit runs, each step reports as an agent with its state, timer and results, and a console prints the engine's progress. The engine now emits structured start and end events (counts, durations, the first routes and findings, never evidence), and the audit survives page changes and reloads.
+- LM Studio as a local model provider: downloaded models are listed even with its server off, the server can be started from the app (bound to 127.0.0.1, without CORS), models are loaded with a context window sized to the audit and can be unloaded, and an unknown model name is an error rather than a silent substitution.
+- A redesigned interface: bundled Inter and JetBrains Mono, a new visual system, command palette (⌘K), keyboard shortcuts, toasts, skeleton loading, a trend of findings across audits of the same repository, and a chat with code blocks, copy buttons and streaming status.
 - `d3argus dashboard`: a local app on 127.0.0.1 to run audits with live progress, explore findings and their evidence, walk the attack surface, and chat about an audit.
 - Chat grounded in an audit's report, with citations that open the finding. Models from Ollama (local), Anthropic (official SDK) or OpenAI.
 - Model manager: list, download with progress and remove Ollama models; store Anthropic and OpenAI keys in the operating system's keychain.

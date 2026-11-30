@@ -22,7 +22,7 @@
 <br>
 
 > [!IMPORTANT]
-> **d3argus is pre-alpha.** Deterministic audits work today: secrets (including git history), vulnerable dependencies, dangerous code patterns, configuration issues and a map of every route with its guards, with verified evidence and a release verdict. So does a local dashboard to run audits, explore results and chat about them with a local or cloud model. AI review roles come next; see the [roadmap](ROADMAP.md).
+> **d3argus is pre-alpha.** Deterministic audits work today: secrets (including git history), vulnerable dependencies, dangerous code patterns, configuration issues and a map of every route with its guards, with verified evidence and a release verdict. So does a desktop app to run audits, watch every analyzer work live, explore results and chat about them with a local or cloud model. AI review roles come next; see the [roadmap](ROADMAP.md).
 > [Design feedback](https://github.com/D3TXL/d3argus/issues/new?template=design_feedback.yml) is very welcome.
 
 ## What it is
@@ -100,7 +100,7 @@ $ d3argus doctor                                        # which scanners are ins
 $ d3argus scan ./my-app --dry-run                       # what would be covered; reads, never sends
 $ d3argus routes ./my-app --authorized                  # every route, its guards and data access
 $ d3argus scan ./my-app --authorized --update-advisories
-$ d3argus dashboard                                     # the same, in a local app with chat
+$ d3argus app                                           # the same, in a desktop app with chat
 ```
 
 <p align="center">
@@ -113,19 +113,35 @@ $ d3argus dashboard                                     # the same, in a local a
 
 Both ran against a small sample app seeded with problems. The [context engine](docs/architecture/context.md) behind `routes` parses the code without running it, and its gaps (an admin route with no guard, a webhook without signature verification, a record loaded by id with no owner filter) become review items in the audit. Install [Gitleaks](https://github.com/gitleaks/gitleaks), [OSV-Scanner](https://github.com/google/osv-scanner), [Semgrep CE](https://github.com/semgrep/semgrep) or [Opengrep](https://github.com/opengrep/opengrep), and optionally [Trivy](https://github.com/aquasecurity/trivy); `d3argus doctor` tells you what it found. See [scanners and rules](docs/scanners.md), the [CLI reference](docs/cli.md) and [configuration](docs/configuration.md).
 
-## Dashboard
+## Desktop app
 
-`d3argus dashboard` opens a local app on 127.0.0.1: run audits with live progress, filter findings and read the exact code behind each one, walk the attack surface route by route, and ask questions about an audit. Answers come from a model you choose, local through [Ollama](https://ollama.com) (download and manage models from the app) or Anthropic and OpenAI with keys kept in your OS keychain. Before anything goes to a cloud provider, you see exactly what will be sent.
-
-<p align="center">
-  <img src="docs/assets/dashboard-overview.png" alt="The d3argus dashboard overview for a sample app: verdict Blocked, findings by severity, attack surface with 4 routes without a guard, the most severe findings and scanner timings" width="100%">
-</p>
+`d3argus app` opens d3argus in its own window (a native macOS, Windows or Linux web view, no browser
+tab), and `packaging/macos/build.sh` turns it into a `d3argus.app` for the Dock. `d3argus dashboard`
+serves the same interface to a browser. Both run on 127.0.0.1 only.
 
 <p align="center">
-  <img src="docs/assets/dashboard-chat.png" alt="The dashboard chat answering what to fix first, with a local llama3.2:3b model through Ollama: it cites finding F2, a GitHub Actions script injection, and explains the fix. The answer stays on the computer." width="100%">
+  <img src="docs/assets/app-command-center.png" alt="The d3argus Command Center for a sample app: a status strip with verdict BLOCKED, 21 findings, 9 routes and 4 without a guard; a live feed ticker; the analyzers with their run times; findings by class; a rotating hourglass of light carrying one glowing node per finding and one tick per route; the finding ladder from F1 down; severity bars; routes by prefix; scanner run times; and the operations log" width="100%">
 </p>
 
-The model has no tools: it reads a masked summary of the audit and cannot open files or run anything. See the [dashboard guide](docs/dashboard.md) for what leaves the machine and how the local server is protected.
+- **Command Center.** The whole audit on one screen: every analyzer and its run time, findings by
+  class and severity, the finding ladder, the attack surface by route prefix and the operations log.
+  Every number, bar and node comes from the audit; the animation only shows that work is happening.
+- **Live operations.** While an audit runs, each analyzer reports as it works: what it is doing,
+  how long it has taken, the routes and findings it turns up, in a live console.
+- **Chat about an audit** with a model you choose: local through
+  [LM Studio](https://lmstudio.ai) or [Ollama](https://ollama.com), which d3argus lists, loads with
+  a context window sized to the audit, and can start for you, or Anthropic and OpenAI with an API key
+  kept in your OS keychain. Before anything goes to a cloud provider, you see exactly what will be
+  sent.
+
+<p align="center">
+  <img src="docs/assets/app-live-audit.png" alt="An audit running in the app: Collector, Recon, Cartographer, Archivist and Secrets are complete, Supply chain is engaged, Code, Infra, Verifier and Gate are on standby; a radar with the findings found so far; and the operations log" width="49%">
+  <img src="docs/assets/app-chat.png" alt="The chat answering what to fix first with Qwen3 30B running locally in LM Studio: it cites F1 and F15, shows the fix as code blocks with copy buttons, and reports 4,622 tokens in and 539 out. The answer stays on the computer." width="49%">
+</p>
+
+The model has no tools: it reads a masked summary of the audit and cannot open files or run anything.
+See the [app guide](docs/dashboard.md) for what leaves the machine and how the local server is
+protected.
 
 ## Planned interface
 
@@ -155,7 +171,7 @@ v1 targets JavaScript and TypeScript, Node.js, Next.js, React, Python, FastAPI, 
 | 1 | Secure foundation: config, schemas, workspace isolation, CLI | Done |
 | 2 | Deterministic scanning: secrets, dependencies, SAST, configuration | Done |
 | 3 | Context engine: routes, guards and data access | Done |
-| 4 | Security Command Center: dashboard, chat about audits, local and cloud models | **In progress** |
+| 4 | Security Command Center: desktop app, live audits, chat about audits, local and cloud models | **In progress** |
 | 5–6 | AI review: Blue, Red and Purple teams | Planned |
 | 7 | Risk assessment and remediation | Planned |
 | 8–10 | Extended coverage, hardening and benchmark, release | Planned |
@@ -171,7 +187,7 @@ Each phase has explicit exit criteria. See the full [roadmap](ROADMAP.md).
 | [Configuration](docs/configuration.md) | Files, keys, glob rules, and why repository config is untrusted |
 | [Architecture overview](docs/architecture/overview.md) | Components, audit lifecycle, repository layout, technology choices |
 | [Context engine](docs/architecture/context.md) | Routes, guards and data access, review checks, measured accuracy and limits |
-| [Dashboard](docs/dashboard.md) | The local app, chat, models, what leaves the machine, security model |
+| [Desktop app](docs/dashboard.md) | The app, Command Center, chat, models, what leaves the machine, security model |
 | [AI review](docs/architecture/ai-review.md) | Roles, providers, budgets, prompt-injection posture |
 | [Verification](docs/architecture/verification.md) | Evidence, adjudication, CVSS, release gate, benchmark |
 | [Privacy](docs/architecture/privacy.md) | What leaves the machine, redaction, offline mode per platform |

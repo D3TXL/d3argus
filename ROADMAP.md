@@ -18,7 +18,7 @@ d3argus is built in phases. A phase closes only when its exit criteria are met, 
 | 9 | Hardening and benchmark | Planned |
 | 10 | Public release | Planned |
 
-**Current focus:** finishing Phase 4, the Security Command Center. The app, chat and model manager work and are tested; what remains is a check against real models. Feedback on the [architecture](docs/architecture/overview.md), [threat model](docs/threat-model/auditor.md) and [ADRs](docs/adr/) is always welcome through a [design feedback issue](https://github.com/D3TXL/d3argus/issues/new?template=design_feedback.yml).
+**Current focus:** finishing Phase 4, the Security Command Center. The desktop app, live operations, Command Center, chat and model manager work and are tested against real local models; what remains is a check against a cloud provider. Feedback on the [architecture](docs/architecture/overview.md), [threat model](docs/threat-model/auditor.md) and [ADRs](docs/adr/) is always welcome through a [design feedback issue](https://github.com/D3TXL/d3argus/issues/new?template=design_feedback.yml).
 
 ---
 
@@ -100,7 +100,7 @@ Changed during the phase: incremental scope from `git diff` moved to Phase 8, to
 
 ## Phase 4: Security Command Center
 
-A local app, started with `d3argus dashboard`, built on the same engine as the CLI ([guide](docs/dashboard.md)).
+A desktop app, started with `d3argus app` (or in a browser with `d3argus dashboard`), built on the same engine as the CLI ([guide](docs/dashboard.md)).
 
 - [x] Run audits from the interface with live progress (Server-Sent Events); audit history
 - [x] Findings explorer: filter by severity, status and text; evidence with the exact code that was audited; fixes at two levels
@@ -109,6 +109,10 @@ A local app, started with `d3argus dashboard`, built on the same engine as the C
 - [x] Model manager: local models through [Ollama](https://ollama.com) (list, download with progress, remove); Anthropic and OpenAI keys in the operating system's keychain
 - [x] The shared egress client: masking at the last step before the network, a preview the server enforces, a local transfer ledger, a fixed host per provider ([ADR-0006, amended](docs/adr/0006-thin-provider-adapters.md))
 - [x] Local server on `127.0.0.1` only, with a per-launch token, Host and Origin checks, a strict Content Security Policy and no third-party assets
+- [x] Desktop app in a native window, and a `d3argus.app` bundle for macOS
+- [x] Live operations: every audit step reported as it runs, from structured engine events
+- [x] Command Center: the whole audit on one screen
+- [x] Local models through [LM Studio](https://lmstudio.ai): list from disk, start the server on loopback, load with a context sized to the audit, unload
 
 **Exit criteria**
 
@@ -117,6 +121,7 @@ A local app, started with `d3argus dashboard`, built on the same engine as the C
 - [x] No unredacted synthetic secret appears in captured egress: secrets in code evidence and in typed messages are masked before any provider sees them.
 - [x] Everything works with no model configured; the core flows are tested with the keyboard alone.
 - [x] Chat verified by hand against a real local model: llama3.2:3b through Ollama 0.40.19 answered a question about the sample audit in about 6 seconds, citing the right finding. Downloading the model from the Models page was verified the same way.
+- [x] Chat verified by hand against a larger local model: Qwen3 30B A3B (MLX, 4-bit) in LM Studio answered "what should I fix first" about the sample audit in 21.5 seconds from the app, citing F1, F4 and F15, with 4,622 tokens in.
 - [ ] Chat verified by hand against a cloud provider (the Anthropic and OpenAI adapters are contract-tested against recorded responses).
 
 ## Phase 5: AI review: Blue

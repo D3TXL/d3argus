@@ -35,6 +35,15 @@ files are copied to a private snapshot, parsed, and the snapshot is deleted.
 | `--format text\|json` | Table (default) or the full `context/v1` document on stdout. |
 | `--config FILE` | Use this configuration file (its scope rules apply). |
 
+### `d3argus app`
+
+Opens d3argus as a desktop application, in its own window, on the same local server as
+`d3argus dashboard`. Needs the `desktop` extra. See the [app guide](dashboard.md).
+
+| Option | Description |
+| --- | --- |
+| `--page` | Page to open first (`command`, `overview`, `audits`, `findings`, `surface`, `chat`, `models`, `activity`, `settings`). |
+
 ### `d3argus dashboard`
 
 Opens the local dashboard: audits, findings, attack surface, chat about an audit, and model
@@ -101,4 +110,6 @@ Stable, so CI pipelines can depend on them.
 | Variable | Effect |
 | --- | --- |
 | `D3ARGUS_HOME` | Puts configuration, data and cache under one directory. Useful for CI and tests. |
+| `D3ARGUS_LMSTUDIO_URL` | LM Studio's address when it is not `http://127.0.0.1:1234`. Loopback addresses only; anything else is ignored. |
+| `OLLAMA_HOST` | Ollama's address, read the same way as Ollama itself. Loopback addresses only. |
 | `D3ARGUS_DEBUG=1` | Shows full tracebacks for internal errors instead of a one-line summary. Tracebacks may include local paths. |

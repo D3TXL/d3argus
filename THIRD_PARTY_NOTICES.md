@@ -48,15 +48,21 @@ Everything is compatible with d3argus's MIT license.
 | typing-inspection | 0.4.5 | MIT | https://github.com/pydantic/typing-inspection |
 | uvicorn | 0.55.0 | BSD-3-Clause | https://pypi.org/project/uvicorn/ |
 
-**Bundled in the dashboard interface:** React and React DOM (MIT), react-markdown and the
-unified/micromark/mdast/hast packages it uses (MIT), lucide-react (ISC). The exact list with
+**Desktop extra** (`d3argus[desktop]`, optional): pywebview 6.2.1 (BSD-3-Clause,
+https://github.com/r0x0r/pywebview), bottle 0.13.5 (MIT), proxy-tools 0.1.0 (BSD-3-Clause), and on
+macOS pyobjc-core and pyobjc-framework-* 13.1 (MIT, https://github.com/ronaldoussoren/pyobjc).
+
+**Bundled in the interface:** React and React DOM (MIT), react-markdown and the
+unified/micromark/mdast/hast packages it uses (MIT), lucide-react (ISC), and the fonts Inter and
+JetBrains Mono (SIL Open Font License 1.1, through @fontsource-variable). The exact list with
 versions and license texts is generated at build time.
 
 ## Development-only dependencies
 
 Used to build and test d3argus; never installed for users: hypothesis (MPL-2.0), mypy (MIT),
 pytest (MIT), pytest-cov (MIT), ruff (MIT), types-PyYAML (Apache-2.0), httpx (BSD-3-Clause),
-playwright (Apache-2.0), pip-audit (Apache-2.0, CI only). For the interface: Vite, TypeScript,
+playwright (Apache-2.0), pip-audit (Apache-2.0, CI only), PyInstaller (GPL-2.0 with an exception
+that allows distributing the apps it builds; used only to build `d3argus.app`). For the interface: Vite, TypeScript,
 Tailwind CSS and Prettier (all MIT).
 
 ## External tools
@@ -71,3 +77,4 @@ download or redistribute them.
 | OSV-Scanner | Apache-2.0 | The OSV database, downloaded by the user with `--update-advisories`; each advisory source has its own license (for example GitHub Advisory Database: CC-BY-4.0) |
 | Opengrep / Semgrep CE | LGPL-2.1 | Only d3argus's own rules in `src/d3argus/rules` (MIT); no registry rules ([ADR-0007](docs/adr/0007-sast-engine-and-rule-licensing.md)) |
 | Trivy | Apache-2.0 | Checks embedded in the installed Trivy binary |
+| LM Studio's `lms` | Proprietary (LM Studio) | Only `lms ls` and `lms server start`, run when LM Studio is installed and you use it |
