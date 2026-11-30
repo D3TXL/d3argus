@@ -282,3 +282,41 @@ export interface Doctor {
   git: string | null;
   tools: { name: string; executables: string[]; installed: boolean; version: string | null }[];
 }
+
+export type Focus = "security" | "code" | "reasoning" | "general";
+
+export interface CatalogModel {
+  ref: string;
+  name: string;
+  publisher: string;
+  focus: Focus[];
+  params: string;
+  size_gb: number;
+  memory_gb: number;
+  license: string;
+  summary: string;
+  source: string;
+  context: string | null;
+  installed: boolean;
+  fits: boolean | null;
+}
+
+export interface ModelCatalog {
+  memory_gb: number | null;
+  ollama: boolean;
+  models: CatalogModel[];
+}
+
+export interface CatalogTool {
+  name: string;
+  category: string;
+  summary: string;
+  license: string;
+  homepage: string;
+  install: string;
+  executables: string[];
+  integrated: boolean;
+  note: string | null;
+  installed: boolean;
+  version: string | null;
+}

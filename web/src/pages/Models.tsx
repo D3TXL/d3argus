@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api, stream, type KeyState, type ModelEntry, type ModelsOverview } from "../api";
+import { ModelCatalog } from "../components/ModelCatalog";
 import { useToast } from "../components/Toaster";
 import {
   Button,
@@ -515,7 +516,10 @@ export function Models() {
             <LMStudio overview={overview} reload={reload} />
             <LocalModels overview={overview} reload={reload} />
           </div>
-          <div className="pt-2 font-mono text-[10.5px] tracking-[0.14em] text-dim uppercase">
+          <div className="pt-3">
+            <ModelCatalog onInstalled={reload} />
+          </div>
+          <div className="pt-4 font-mono text-[10.5px] tracking-[0.14em] text-dim uppercase">
             Cloud · needs an API key
           </div>
           <div className="grid gap-5 md:grid-cols-2">

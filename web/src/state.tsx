@@ -4,7 +4,16 @@ import { api, stream, type Report, type ScanSummary } from "./api";
 // --- routing: a few pages, no dependency --------------------------------------------------------
 
 export type Page =
-  "command" | "overview" | "audits" | "findings" | "surface" | "chat" | "models" | "activity" | "settings";
+  | "command"
+  | "overview"
+  | "audits"
+  | "findings"
+  | "surface"
+  | "chat"
+  | "models"
+  | "activity"
+  | "tools"
+  | "settings";
 export const PAGES: Page[] = [
   "command",
   "overview",
@@ -14,6 +23,7 @@ export const PAGES: Page[] = [
   "chat",
   "models",
   "activity",
+  "tools",
   "settings",
 ];
 

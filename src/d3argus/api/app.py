@@ -20,6 +20,7 @@ from d3argus import __version__
 from d3argus.api.jobs import Jobs, Runner
 from d3argus.api.security import LocalOnly
 from d3argus.appdirs import AppDirs, ensure_private_dir
+from d3argus.catalog import models_view, tools_view, total_memory_gb
 from d3argus.chat.brief import build_brief, system_prompt
 from d3argus.config.loader import load_user_config
 from d3argus.engine.audit import AuditOptions, Progress, run_audit
@@ -358,6 +359,27 @@ def create_app(settings: Settings) -> Any:
         if not deleted:
             raise HTTPException(404, "Ollama has no model with that name.")
         return {"deleted": True}
+
+    # --- catalogs -----------------------------------------------------------------------------
+
+    @app.get("/api/catalog/models")
+    async def catalog_models() -> dict[str, Any]:
+        ollama = settings.ollama_factory()
+        names: list[str] = []
+        try:
+            running = await ollama.version() is not None
+            if running:
+                names = [m.id for m in await ollama.models()]
+        except OllamaUnavailableError:
+            running = False
+        finally:
+            await ollama.aclose()
+        memory = total_memory_gb()
+        return {"memory_gb": memory, "ollama": running, "models": models_view(names, memory)}
+
+    @app.get("/api/catalog/tools")
+    async def catalog_tools() -> list[dict[str, Any]]:
+        return await asyncio.to_thread(tools_view)
 
     @app.post("/api/models/lmstudio/server")
     async def start_lmstudio() -> dict[str, bool]:

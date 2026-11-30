@@ -61,6 +61,7 @@ def server() -> Iterator[Running]:
     token = secrets.token_urlsafe(32)
     chat = ScriptedChat("ollama", reply=REPLY)
     studio = FakeStudio()
+    ollama = fake_ollama_transport()  # one instance, so downloads are remembered
     hits = [Hit("app.py", 1), Hit("app.py", 2, rule=XSS)]
     settings = Settings(
         dirs=resolve_app_dirs(),
@@ -68,7 +69,7 @@ def server() -> Iterator[Running]:
         port=port,
         keys=KeyStore(service="d3argus-e2e"),
         provider_factory=lambda name: chat,
-        ollama_factory=lambda: Ollama("http://127.0.0.1:11434", fake_ollama_transport()),
+        ollama_factory=lambda: Ollama("http://127.0.0.1:11434", ollama),
         lmstudio_factory=lambda: LMStudio(
             "http://127.0.0.1:1234", studio.transport(), cli="/opt/lms", runner=FakeLms()
         ),
@@ -194,7 +195,7 @@ def test_models_page_lists_and_downloads(page: Any, server: Running) -> None:
     page.get_by_role("link", name="Models").click()
     page.get_by_text("llama3.2:3b").first.wait_for()
     page.get_by_role("textbox", name="Download a model").fill("qwen2.5-coder:7b")
-    page.get_by_role("button", name="Download").click()
+    page.get_by_role("button", name="Download", exact=True).click()
     page.get_by_text("ready").wait_for()
     page.get_by_text("qwen2.5-coder:7b").first.wait_for()
 
@@ -214,3 +215,16 @@ def test_live_operation_command_center_and_palette(page: Any, server: Running, r
     page.keyboard.press("Enter")
     page.get_by_text("On this computer", exact=True).wait_for()
     page.get_by_text("Qwen3 30B A3B Instruct 2507").wait_for()  # LM Studio, from the fake server
+
+
+def test_model_catalog_downloads_and_toolbox_lists_tools(page: Any, server: Running) -> None:
+    page.goto(server.url)
+    page.get_by_role("link", name="Models").click()
+    page.get_by_role("button", name="Download Foundation-Sec 1.1 8B Instruct").click()
+    page.get_by_text("downloaded").first.wait_for()  # the fake Ollama now lists it
+    page.get_by_role("tab", name="Security").click()
+    assert page.get_by_role("button", name=re.compile("^Download Qwen")).count() == 0
+    page.get_by_role("link", name="Toolbox").click()
+    page.get_by_role("heading", name="Gitleaks").wait_for()
+    page.get_by_text("USED BY AUDITS").first.wait_for()
+    page.get_by_role("tab", name="Not installed").click()

@@ -26,6 +26,7 @@ PAGES = (
     "chat",
     "models",
     "activity",
+    "tools",
     "settings",
 )
 BACKGROUND = "#07090d"

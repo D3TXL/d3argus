@@ -113,6 +113,7 @@ A desktop app, started with `d3argus app` (or in a browser with `d3argus dashboa
 - [x] Live operations: every audit step reported as it runs, from structured engine events
 - [x] Command Center: the whole audit on one screen
 - [x] Local models through [LM Studio](https://lmstudio.ai): list from disk, start the server on loopback, load with a context sized to the audit, unload
+- [x] Model catalog for security work and a Toolbox of security tools
 
 **Exit criteria**
 

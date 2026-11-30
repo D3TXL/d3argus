@@ -12,6 +12,7 @@ import {
   Search,
   ShieldHalf,
   SlidersHorizontal,
+  Wrench,
 } from "lucide-react";
 import { useEffect, useMemo, useState, type ComponentType } from "react";
 import { api } from "./api";
@@ -30,6 +31,7 @@ import { Models } from "./pages/Models";
 import { Overview } from "./pages/Overview";
 import { Settings } from "./pages/Settings";
 import { Surface } from "./pages/Surface";
+import { Tools } from "./pages/Tools";
 import { AuditProvider, LiveProvider, navigate, useAudit, useLive, usePlace, type Page } from "./state";
 
 interface NavItem {
@@ -60,8 +62,9 @@ const NAV: { group: string; items: NavItem[] }[] = [
   {
     group: "System",
     items: [
-      { page: "activity", label: "Data sent", icon: Activity, key: "7" },
-      { page: "settings", label: "Environment", icon: SlidersHorizontal, key: "8" },
+      { page: "tools", label: "Toolbox", icon: Wrench, key: "7" },
+      { page: "activity", label: "Data sent", icon: Activity, key: "8" },
+      { page: "settings", label: "Environment", icon: SlidersHorizontal, key: "9" },
     ],
   },
 ];
@@ -211,6 +214,8 @@ function Content({ page }: { page: Page }) {
       return <Models />;
     case "activity":
       return <ActivityPage />;
+    case "tools":
+      return <Tools />;
     case "settings":
       return <Settings />;
   }

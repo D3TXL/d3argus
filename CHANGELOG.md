@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Model catalog: open models for security work (Cisco's Foundation-Sec first, then code and reasoning models), each checked against its registry, with download size, license and a memory estimate for this computer, downloaded through Ollama with one click.
+- Toolbox: open-source security tools by category, with what is installed and its version, which ones audits use, and the command to install the rest. d3argus never installs them.
+- Pasting a whole header line or example command as an API key now keeps only the key.
 - `d3argus app`: the interface in its own native window (pywebview), with a native folder picker, and `packaging/macos/build.sh` to build `d3argus.app` with an icon. `--page` opens it on a given page.
 - Command Center: the whole audit on one screen (analyzers and run times, findings by class and severity, the finding ladder, routes by prefix, the operations log, a live ticker) around an animated view that carries one node per finding and one tick per route.
 - Live operations: while an audit runs, each step reports as an agent with its state, timer and results, and a console prints the engine's progress. The engine now emits structured start and end events (counts, durations, the first routes and findings, never evidence), and the audit survives page changes and reloads.

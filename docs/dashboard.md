@@ -52,6 +52,7 @@ scanners you installed with Homebrew or Go; `d3argus doctor` in a terminal shows
 | **Attack surface** | Every route from the [context engine](architecture/context.md): method, path, guards with their source location, data access with the fields it filters on, and the review items tied to it. |
 | **Chat** | Questions about one audit, answered from its report. See below. |
 | **Models** | LM Studio and Ollama on this computer, and API keys for Anthropic and OpenAI. See below. |
+| **Toolbox** | Open-source security tools worth having, by category (secrets, dependencies, code, infrastructure as code, containers, CI/CD, supply chain, dynamic testing): which are installed and their versions, which ones audits use, the license, and the command to install each. d3argus never installs them. |
 | **Data sent** | Every chat request: when, where, which model, how many bytes, how many values were masked, and the token counts the provider reported. Content is never stored. |
 | **Environment** | Which scanners are installed, with versions, and the limits of the selected audit. |
 
@@ -125,6 +126,15 @@ context window sized to the audit (reloading it if it is loaded with less), so t
 report is never cut off, and **Unload** frees its memory. LM Studio answers an unknown model name
 with whichever model is loaded; d3argus treats an unknown name as an error instead. Set
 `D3ARGUS_LMSTUDIO_URL` for another loopback port; other addresses are ignored.
+
+**Model catalog.** A curated list of open models for security work, first the two
+security-specialized models from Cisco Foundation AI (Foundation-Sec 1.1 8B Instruct and
+Foundation-Sec 8B Reasoning), then code and reasoning models (Qwen3-Coder, Qwen 3.6, gpt-oss,
+Devstral, DeepSeek-R1, Phi-4 and others). Each entry was checked against the Ollama registry or
+Hugging Face: the reference pulls, and its download size and license come from there. The page
+estimates the memory each one needs, marks the ones that fit this computer, and downloads through
+Ollama with progress when you press Download. The list is in
+[`src/d3argus/catalog.py`](../src/d3argus/catalog.py).
 
 **Ollama.** d3argus never installs or starts [Ollama](https://ollama.com). When it runs on
 `127.0.0.1:11434` (or another loopback address in `OLLAMA_HOST`), the Models page lists the

@@ -235,6 +235,21 @@ def test_models_overview_reports_ollama_and_keys() -> None:
 QWEN = "qwen3-30b-a3b-instruct-2507-mlx"
 
 
+def test_model_catalog_marks_what_is_already_downloaded() -> None:
+    data = make_client().get("/api/catalog/models", headers=AUTH).json()
+    assert data["ollama"] is True
+    refs = [m["ref"] for m in data["models"]]
+    assert refs[0].startswith("hf.co/fdtn-ai/")  # the security specialists first
+    assert all(m["installed"] is False for m in data["models"])  # the fake Ollama has llama3.2
+
+
+def test_tool_catalog_lists_the_audit_scanners() -> None:
+    tools = make_client().get("/api/catalog/tools", headers=AUTH).json()
+    integrated = {t["name"] for t in tools if t["integrated"]}
+    assert {"Gitleaks", "OSV-Scanner", "Trivy"} <= integrated
+    assert all({"installed", "version", "install", "license"} <= set(t) for t in tools)
+
+
 def test_models_overview_lists_lm_studio_models() -> None:
     data = make_client(studio=FakeStudio(loaded={QWEN: 8192})).get("/api/models", headers=AUTH)
     studio = data.json()["lmstudio"]
