@@ -31,6 +31,9 @@ dependencies = [
   "pydantic>=2.14,<3",
   "pyyaml>=6.0.4",
   "rich>=15",
+  "tree-sitter>=0.25",
+  "tree-sitter-javascript>=0.25",
+  "tree-sitter-typescript>=0.23.2",
   "typer>=0.29",
 ]
 
@@ -66,8 +69,8 @@ required-version = ">=0.9"
 line-length = 100
 target-version = "py312"
 src = ["src", "tests"]
-# Intentionally vulnerable samples that test the SAST rules.
-extend-exclude = ["tests/rules"]
+# Intentionally vulnerable samples that test the SAST rules and the context engine.
+extend-exclude = ["tests/rules", "tests/fixtures/apps"]
 
 [tool.ruff.lint]
 select = [
@@ -91,7 +94,7 @@ strict = true
 warn_unreachable = true
 plugins = ["pydantic.mypy"]
 files = ["src", "tests"]
-exclude = ["^tests/rules/"]
+exclude = ["^tests/rules/", "^tests/fixtures/apps/"]
 
 [tool.pydantic-mypy]
 init_forbid_extra = true

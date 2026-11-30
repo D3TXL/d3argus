@@ -4,6 +4,9 @@ from pathlib import Path
 
 import pytest
 
+# Sample applications parsed by the context engine; their own tests are not ours to run.
+collect_ignore_glob = ["fixtures/apps/*"]
+
 
 @pytest.fixture(autouse=True)
 def isolated_home(

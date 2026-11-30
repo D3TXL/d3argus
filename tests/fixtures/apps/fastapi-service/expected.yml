@@ -1,0 +1,15 @@
+# Ground truth for tests/integration/test_context_fixtures.py
+routes:
+  - {method: GET, path: /healthz, guarded: false}
+  - {method: GET, path: /api/items, guarded: true}
+  - {method: GET, path: "/api/items/{item_id}", guarded: true}
+  - {method: DELETE, path: "/api/items/{item_id}", guarded: true}
+  - {method: POST, path: "/api/items/{item_id}/share", guarded: false}
+  - {method: GET, path: /api/admin/users, guarded: true}
+  - {method: POST, path: "/api/admin/users/{user_id}/disable", guarded: true}
+  - {method: POST, path: /webhooks/payments, guarded: false}
+  - {method: POST, path: /webhooks/shipping, guarded: false}
+findings:
+  - {rule: context/unauthenticated-sensitive-route, method: POST, path: "/api/items/{item_id}/share"}
+  - {rule: context/unscoped-record-access, method: GET, path: "/api/items/{item_id}"}
+  - {rule: context/unverified-webhook, method: POST, path: /webhooks/shipping}

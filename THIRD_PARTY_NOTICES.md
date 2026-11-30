@@ -20,6 +20,9 @@ d3argus's MIT license.
 | PyYAML | 6.0.4 | MIT | https://github.com/yaml/pyyaml |
 | rich | 15.0.0 | MIT | https://github.com/Textualize/rich |
 | shellingham | 1.5.4 | ISC | https://github.com/sarugaku/shellingham |
+| tree-sitter | 0.27.0 | MIT | https://github.com/tree-sitter/py-tree-sitter |
+| tree-sitter-javascript | 0.25.0 | MIT | https://github.com/tree-sitter/tree-sitter-javascript |
+| tree-sitter-typescript | 0.23.2 | MIT | https://github.com/tree-sitter/tree-sitter-typescript |
 | typer | 0.29.3 | MIT | https://github.com/fastapi/typer |
 | typing-extensions | 4.16.0 | PSF-2.0 | https://github.com/python/typing_extensions |
 | typing-inspection | 0.4.5 | MIT | https://github.com/pydantic/typing-inspection |

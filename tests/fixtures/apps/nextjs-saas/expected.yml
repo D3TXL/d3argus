@@ -1,0 +1,21 @@
+# Ground truth for tests/integration/test_context_fixtures.py
+routes:
+  - {method: GET, path: /api/admin/users, guarded: false}
+  - {method: GET, path: "/api/auth/:nextauth+", guarded: false}
+  - {method: POST, path: "/api/auth/:nextauth+", guarded: false}
+  - {method: GET, path: /api/health, guarded: false}
+  - {method: ANY, path: /api/legacy/export, guarded: false}
+  - {method: GET, path: /api/projects, guarded: true}
+  - {method: POST, path: /api/projects, guarded: true}
+  - {method: GET, path: "/api/projects/:id", guarded: true}
+  - {method: DELETE, path: "/api/projects/:id", guarded: true}
+  - {method: POST, path: /api/webhooks/github, guarded: false}
+  - {method: POST, path: /api/webhooks/stripe, guarded: false}
+  - {method: POST, path: "action:src/app/(dashboard)/settings/actions.ts#updateProfile", guarded: true}
+  - {method: POST, path: "action:src/app/(dashboard)/settings/actions.ts#deleteAccount", guarded: false}
+findings:
+  - {rule: context/unauthenticated-sensitive-route, method: GET, path: /api/admin/users}
+  - {rule: context/unauthenticated-sensitive-route, method: ANY, path: /api/legacy/export}
+  - {rule: context/unauthenticated-sensitive-route, method: POST, path: "action:src/app/(dashboard)/settings/actions.ts#deleteAccount"}
+  - {rule: context/unscoped-record-access, method: GET, path: "/api/projects/:id"}
+  - {rule: context/unverified-webhook, method: POST, path: /api/webhooks/github}
