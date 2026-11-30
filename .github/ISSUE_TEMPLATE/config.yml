@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/D3TXL/d3argus/security/advisories/new
+    about: Please report vulnerabilities in d3argus privately. Do not open a public issue.
+  - name: Read the design documents
+    url: https://github.com/D3TXL/d3argus/tree/main/docs
+    about: Architecture, threat model, ADRs and known limitations.

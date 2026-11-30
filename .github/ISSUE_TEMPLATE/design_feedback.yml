@@ -1,0 +1,40 @@
+name: Design feedback
+description: Challenge or improve the architecture, threat model or an ADR.
+title: "[design] "
+labels: ["design"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        d3argus is in its design phase, so this is the most useful kind of feedback right now. Disagreement is welcome; please be specific.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Architecture
+        - Threat model
+        - AI review and providers
+        - Verification and adjudication
+        - Privacy and data handling
+        - Finding model
+        - Roadmap and scope
+        - An ADR
+    validations:
+      required: true
+  - type: input
+    id: reference
+    attributes:
+      label: Document or section
+      placeholder: e.g. docs/adr/0003-tool-less-review-roles.md
+  - type: textarea
+    id: concern
+    attributes:
+      label: What is wrong, missing or unnecessary?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you do instead?
+      description: Trade-offs and references are especially helpful.

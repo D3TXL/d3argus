@@ -1,0 +1,54 @@
+name: Detection quality
+description: Report a false positive, a false negative, or a wrong severity or status.
+title: "[detection] "
+labels: ["detection-quality"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not paste proprietary code or real secrets.** Reduce the case to a minimal, synthetic example that still reproduces the problem.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of problem
+      options:
+        - False positive (reported, but not a real issue)
+        - False negative (real issue, not reported)
+        - Wrong severity
+        - Wrong verification status
+        - Misleading explanation or remediation
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: d3argus version or commit
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Rule, scanner or role involved
+      placeholder: e.g. rule id, scanner name, BLUE-02
+  - type: textarea
+    id: sample
+    attributes:
+      label: Minimal code sample
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result and why
+    validations:
+      required: true
+  - type: checkboxes
+    id: hygiene
+    attributes:
+      label: Before submitting
+      options:
+        - label: This report contains no real secrets, credentials or personal data.
+          required: true
+        - label: This report contains no code I am not allowed to share.
+          required: true
