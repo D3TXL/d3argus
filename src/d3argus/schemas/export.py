@@ -9,14 +9,23 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from pydantic import BaseModel
+
 from d3argus.schemas.finding import Finding
 
 SCHEMA_BASE_URL = "https://raw.githubusercontent.com/D3TXL/d3argus/main/schemas"
 
-EXPORTS: dict[str, type[Finding]] = {"finding-v1.schema.json": Finding}
+
+def _exports() -> dict[str, type[BaseModel]]:
+    from d3argus.reporting.model import AuditReport  # imported lazily: reporting imports schemas
+
+    return {"finding-v1.schema.json": Finding, "report-v1.schema.json": AuditReport}
 
 
-def render(name: str, model: type[Finding]) -> str:
+EXPORTS = _exports()
+
+
+def render(name: str, model: type[BaseModel]) -> str:
     schema: dict[str, Any] = {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$id": f"{SCHEMA_BASE_URL}/{name}",

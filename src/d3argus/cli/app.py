@@ -1,7 +1,9 @@
 """Command-line interface. A thin layer: parsing, confirmation and rendering only."""
 
+import json
 import os
 import platform
+import shutil
 import sys
 from enum import StrEnum
 from pathlib import Path
@@ -13,13 +15,22 @@ from rich.table import Table
 from rich.text import Text
 
 from d3argus import __version__
-from d3argus.appdirs import ensure_private_dir, resolve_app_dirs
-from d3argus.cli.render import make_console, render_manifest
+from d3argus.appdirs import AppDirs, ensure_private_dir, resolve_app_dirs
+from d3argus.cli.render import (
+    make_console,
+    render_findings,
+    render_manifest,
+    render_report,
+    render_scans,
+)
 from d3argus.config.loader import LoadedConfig, load_user_config
 from d3argus.config.template import USER_CONFIG_TEMPLATE
+from d3argus.engine.audit import AuditOptions, run_audit
 from d3argus.errors import ConfigError, D3argusError, ScopeError
 from d3argus.exitcodes import ExitCode
+from d3argus.policy.release_gate import Verdict
 from d3argus.process import run_probe
+from d3argus.storage.db import Storage
 from d3argus.text import safe_text
 from d3argus.workspace.fsio import PosixBackend, default_backend
 from d3argus.workspace.root import validate_root
@@ -213,6 +224,21 @@ def scan(
         bool,
         typer.Option("--dry-run", help="Show what would be analyzed. Nothing is copied or sent."),
     ] = False,
+    update_advisories: Annotated[
+        bool,
+        typer.Option(
+            "--update-advisories",
+            help="Download the latest advisory databases before matching (network).",
+        ),
+    ] = False,
+    history: Annotated[
+        bool,
+        typer.Option("--history/--no-history", help="Scan git history for secrets."),
+    ] = True,
+    report_out: Annotated[
+        Path | None,
+        typer.Option("--report-out", help="Also write the JSON report to this file."),
+    ] = None,
     authorized: Annotated[
         bool,
         typer.Option("--authorized", help="Confirm you are allowed to audit this code."),
@@ -227,13 +253,14 @@ def scan(
     ] = None,
 ) -> None:
     """Audit a local repository."""
-    if not dry_run:
-        raise ScopeError(
-            "only --dry-run is available in this version; analysis stages ship in the next "
-            "releases (see ROADMAP.md)",
-        )
-    loaded: LoadedConfig = load_user_config(config, resolve_app_dirs())
+    dirs = resolve_app_dirs()
+    loaded: LoadedConfig = load_user_config(config, dirs)
     root = validate_root(path)
+    if not dry_run:
+        report_target = _check_output_path(report_out, root) if report_out else None
+        _confirm_authorization(root, authorized)
+        _audit(root, loaded, dirs, update_advisories, history, report_target, output_format)
+        return
     target = _check_output_path(manifest_out, root) if manifest_out else None
     _confirm_authorization(root, authorized)
 
@@ -249,6 +276,138 @@ def scan(
             out.print(Text(f"\nManifest written to {safe_text(str(target))}"))
     if manifest.truncated:
         raise typer.Exit(ExitCode.INCOMPLETE)
+
+
+_VERDICT_EXIT = {
+    Verdict.BLOCKED: ExitCode.BLOCKING_FINDINGS,
+    Verdict.INSUFFICIENT_COVERAGE: ExitCode.INCOMPLETE,
+    Verdict.REVIEW_REQUIRED: ExitCode.OK,
+    Verdict.CONDITIONAL_PASS: ExitCode.OK,
+}
+
+
+def _audit(
+    root: Path,
+    loaded: LoadedConfig,
+    dirs: AppDirs,
+    update_advisories: bool,
+    history: bool,
+    report_target: Path | None,
+    output_format: "OutputFormat",
+) -> None:
+    def progress(stage: str, detail: str) -> None:
+        err.print(Text(f"  {stage:<14}", style="dim") + Text(safe_text(detail), style="dim"))
+
+    err.print(Text(f"Auditing {safe_text(str(root))}", style="bold"))
+    report = run_audit(
+        root,
+        loaded.config,
+        dirs,
+        options=AuditOptions(update_advisories=update_advisories, scan_history=history),
+        progress=progress,
+    )
+    document = report.model_dump_json(indent=2)
+    if report_target is not None:
+        _write_private(report_target, document + "\n", overwrite=True)
+    if output_format is OutputFormat.JSON:
+        sys.stdout.write(document + "\n")
+    else:
+        render_report(out, report)
+    code = _VERDICT_EXIT[report.gate.verdict]
+    if code is not ExitCode.OK:
+        raise typer.Exit(code)
+
+
+def _storage(dirs: AppDirs) -> Storage:
+    database = dirs.data_dir / "d3argus.db"
+    if not database.exists():
+        raise ConfigError("no audits yet; run d3argus scan first")
+    return Storage.open(database)
+
+
+@app.command()
+def status(
+    limit: Annotated[int, typer.Option("--limit", "-n", min=1, max=500)] = 20,
+) -> None:
+    """List recent audits."""
+    storage = _storage(resolve_app_dirs())
+    try:
+        render_scans(out, storage.list_scans(limit))
+    finally:
+        storage.close()
+
+
+@app.command()
+def findings(
+    scan_id: Annotated[str, typer.Argument(help="Audit id or unique prefix.")],
+    output_format: Annotated[
+        OutputFormat, typer.Option("--format", "-f", help="Output format.")
+    ] = OutputFormat.TEXT,
+    show_rejected: Annotated[
+        bool, typer.Option("--all", help="Include rejected findings.")
+    ] = False,
+) -> None:
+    """Show the findings of an audit."""
+    storage = _storage(resolve_app_dirs())
+    try:
+        items = storage.findings(storage.resolve(scan_id))
+    finally:
+        storage.close()
+    if not show_rejected:
+        items = [f for f in items if f.verification_status.value != "rejected"]
+    if output_format is OutputFormat.JSON:
+        sys.stdout.write(
+            "[" + ",".join(f.model_dump_json() for f in items) + "]\n",
+        )
+    else:
+        render_findings(out, items)
+
+
+@app.command()
+def report(
+    scan_id: Annotated[str, typer.Argument(help="Audit id or unique prefix.")],
+    output: Annotated[
+        Path | None, typer.Option("--output", "-o", help="Write to this file instead of stdout.")
+    ] = None,
+) -> None:
+    """Export the full JSON report of an audit."""
+    storage = _storage(resolve_app_dirs())
+    try:
+        document = storage.report(storage.resolve(scan_id))
+    finally:
+        storage.close()
+    if document is None:
+        raise ConfigError("this audit did not finish, so it has no report")
+    text = json.dumps(document, indent=2) + "\n"
+    if output is None:
+        sys.stdout.write(text)
+    else:
+        _write_private(output.expanduser().resolve(), text, overwrite=True)
+        out.print(Text(f"Report written to {safe_text(str(output))}"))
+
+
+@app.command()
+def purge(
+    scan_id: Annotated[str | None, typer.Argument(help="Audit id or unique prefix.")] = None,
+    purge_all: Annotated[bool, typer.Option("--all", help="Delete every stored audit.")] = False,
+) -> None:
+    """Delete stored audits: findings, reports and any kept snapshot."""
+    if (scan_id is None) == (not purge_all):
+        raise ConfigError("pass an audit id or --all")
+    dirs = resolve_app_dirs()
+    storage = _storage(dirs)
+    try:
+        ids = (
+            [r.id for r in storage.list_scans(100_000)]
+            if purge_all
+            else [storage.resolve(scan_id or "")]
+        )
+        for sid in ids:
+            storage.delete_scan(sid)
+            shutil.rmtree(dirs.data_dir / "scans" / sid, ignore_errors=True)
+    finally:
+        storage.close()
+    out.print(f"Deleted {len(ids)} audit(s).")
 
 
 # --- entry point ---------------------------------------------------------------------------------

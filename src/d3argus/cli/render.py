@@ -1,6 +1,7 @@
 """Terminal rendering. Every string that did not originate in d3argus goes through safe_text."""
 
 from collections import defaultdict
+from typing import TYPE_CHECKING
 
 from rich import box
 from rich.console import Console
@@ -14,6 +15,11 @@ from d3argus.workspace.manifest import (
     ExclusionReason,
     SnapshotManifest,
 )
+
+if TYPE_CHECKING:
+    from d3argus.reporting.model import AuditReport
+    from d3argus.schemas.finding import Finding
+    from d3argus.storage.db import ScanRecord
 
 MAX_EXAMPLES = 3
 MAX_GAPS_LISTED = 20
@@ -144,3 +150,145 @@ def render_manifest(console: Console, manifest: SnapshotManifest) -> None:
                 style="bold red",
             ),
         )
+
+
+# --- audits ----------------------------------------------------------------------------------
+
+_SEVERITY_STYLE = {
+    "critical": "bold red",
+    "high": "red",
+    "medium": "yellow",
+    "low": "cyan",
+    "info": "dim",
+}
+_STATUS_STYLE = {
+    "confirmed": "bold",
+    "probable": "",
+    "needs_review": "yellow",
+    "rejected": "dim strike",
+    "not_applicable": "dim",
+}
+_VERDICT_STYLE = {
+    "blocked": "bold white on red",
+    "insufficient_coverage": "bold black on yellow",
+    "review_required": "bold black on yellow",
+    "conditional_pass": "bold black on green",
+}
+_TOOL_STYLE = {"ok": "green", "missing": "yellow", "skipped": "dim"}
+_RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
+
+
+def _location(finding: "Finding") -> str:
+    if finding.locations:
+        loc = finding.locations[0]
+        return f"{safe_text(loc.path)}:{loc.start_line}"
+    for item in finding.evidence:
+        path = getattr(item, "path", None) or getattr(item, "manifest_path", None)
+        if path:
+            return safe_text(str(path))
+    return "-"
+
+
+def render_findings(console: Console, findings: list["Finding"]) -> None:
+    if not findings:
+        console.print(Text("No findings.", style="green"))
+        return
+    table = Table(box=box.SIMPLE_HEAD, show_edge=False, pad_edge=False, header_style="bold")
+    table.add_column("Severity")
+    table.add_column("Status")
+    table.add_column("Finding", overflow="fold", ratio=3)
+    table.add_column("Location", overflow="fold", ratio=2)
+    ordered = sorted(findings, key=lambda f: (_RANK[f.severity.value], f.title))
+    for finding in ordered:
+        table.add_row(
+            Text(finding.severity.value, style=_SEVERITY_STYLE[finding.severity.value]),
+            Text(
+                finding.verification_status.value.replace("_", " "),
+                style=_STATUS_STYLE[finding.verification_status.value],
+            ),
+            Text(safe_text(finding.title)),
+            Text(_location(finding)),
+        )
+    console.print(table)
+
+
+def render_report(console: Console, report: "AuditReport") -> None:
+    console.print()
+    console.print(_field("Root", safe_text(report.root)))
+    rev = report.revision
+    if rev.vcs == "git" and rev.commit:
+        ref = safe_text((rev.ref or "").removeprefix("refs/heads/"))
+        console.print(_field("Revision", f"git {ref} @ {rev.commit[:12]}".replace("  ", " ")))
+    console.print(
+        _field(
+            "Snapshot",
+            f"{_plural(report.manifest.files, 'file')} · {human_bytes(report.manifest.bytes)} · "
+            f"sha256:{report.manifest.content_sha256[:16]}…",
+        ),
+    )
+    tools = Text()
+    for i, run in enumerate(report.tools):
+        if i:
+            tools.append("  ")
+        style = _TOOL_STYLE.get(run.status.value, "red")
+        tools.append(run.name, style="bold")
+        label = run.status.value if run.status.value != "ok" else f"{run.findings}"
+        tools.append(f" {label}", style=style)
+    console.print(_field("Scanners", tools))
+    console.print(_field("History", safe_text(report.history_note)))
+
+    active = report.active_findings
+    console.print()
+    render_findings(console, active)
+    rejected = len(report.findings) - len(active)
+    if rejected:
+        console.print(
+            Text(
+                f"{_plural(rejected, 'finding')} rejected during verification (see --all).",
+                style="dim",
+            )
+        )
+
+    changes = report.changes
+    if changes.previous_scan is not None:
+        console.print(
+            Text(
+                f"Since the previous audit: {changes.new} new · {changes.recurring} recurring · "
+                f"{changes.resolved} resolved",
+                style="dim",
+            ),
+        )
+    for run in report.tools:
+        if run.status.value not in ("ok",) and run.detail:
+            console.print(Text(f"{run.name}: {safe_text(run.detail)}", style="yellow"))
+        for note in run.notes:
+            console.print(Text(f"{run.name}: {safe_text(note)}", style="dim"))
+
+    console.print()
+    verdict = report.gate.verdict.value
+    line = Text(f" {verdict.replace('_', ' ').upper()} ", style=_VERDICT_STYLE[verdict])
+    line.append("  " + safe_text("; ".join(report.gate.reasons)))
+    console.print(line)
+    console.print(
+        Text(f"Audit {report.scan_id}  ·  d3argus findings {str(report.scan_id)[:8]}", style="dim")
+    )
+
+
+def render_scans(console: Console, scans: list["ScanRecord"]) -> None:
+    if not scans:
+        console.print("No audits yet.")
+        return
+    table = Table(box=box.SIMPLE_HEAD, show_edge=False, pad_edge=False, header_style="bold")
+    for column in ("Audit", "Started", "State", "Verdict", "Findings", "Root"):
+        table.add_column(column, overflow="fold")
+    for scan in scans:
+        verdict = scan.verdict or "-"
+        table.add_row(
+            scan.id[:8],
+            scan.created_at.astimezone().strftime("%Y-%m-%d %H:%M"),
+            scan.state.value,
+            Text(verdict.replace("_", " "), style=_VERDICT_STYLE.get(verdict, "")),
+            str(scan.finding_count),
+            Text(safe_text(scan.root)),
+        )
+    console.print(table)

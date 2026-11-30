@@ -61,12 +61,6 @@ def test_init_creates_private_configuration(capsys: pytest.CaptureFixture[str]) 
     assert "trust_repository_config" in dirs.config_file.read_text()
 
 
-def test_scan_requires_dry_run_for_now(capsys: pytest.CaptureFixture[str], repo: Path) -> None:
-    code, _, err = run(capsys, "scan", str(repo), "--authorized")
-    assert code == ExitCode.CONFIG_ERROR
-    assert "--dry-run" in err
-
-
 def test_scan_requires_authorization_when_not_interactive(
     capsys: pytest.CaptureFixture[str], repo: Path
 ) -> None:

@@ -1,0 +1,1454 @@
+{
+  "$defs": {
+    "AbsenceEvidence": {
+      "additionalProperties": false,
+      "description": "A control that was expected and not found. Weak on its own: it cannot confirm a finding.",
+      "properties": {
+        "control": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Control",
+          "type": "string"
+        },
+        "kind": {
+          "const": "absence",
+          "default": "absence",
+          "title": "Kind",
+          "type": "string"
+        },
+        "searched": {
+          "items": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "title": "Searched",
+          "type": "array"
+        }
+      },
+      "required": [
+        "control",
+        "searched"
+      ],
+      "title": "AbsenceEvidence",
+      "type": "object"
+    },
+    "Category": {
+      "enum": [
+        "injection",
+        "xss",
+        "ssrf",
+        "path_traversal",
+        "deserialization",
+        "access_control",
+        "tenant_isolation",
+        "authentication",
+        "session_management",
+        "cryptography",
+        "secrets",
+        "data_exposure",
+        "supply_chain",
+        "misconfiguration",
+        "business_logic",
+        "input_validation",
+        "error_handling",
+        "concurrency",
+        "prompt_injection_signal",
+        "other"
+      ],
+      "title": "Category",
+      "type": "string"
+    },
+    "Changes": {
+      "additionalProperties": false,
+      "properties": {
+        "new": {
+          "default": 0,
+          "title": "New",
+          "type": "integer"
+        },
+        "previous_scan": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Previous Scan"
+        },
+        "recurring": {
+          "default": 0,
+          "title": "Recurring",
+          "type": "integer"
+        },
+        "resolved": {
+          "default": 0,
+          "title": "Resolved",
+          "type": "integer"
+        }
+      },
+      "title": "Changes",
+      "type": "object"
+    },
+    "CodeSpanEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "end_line": {
+          "minimum": 1,
+          "title": "End Line",
+          "type": "integer"
+        },
+        "kind": {
+          "const": "code_span",
+          "default": "code_span",
+          "title": "Kind",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "quote": {
+          "maxLength": 20000,
+          "title": "Quote",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "start_line": {
+          "minimum": 1,
+          "title": "Start Line",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "start_line",
+        "end_line",
+        "quote",
+        "sha256"
+      ],
+      "title": "CodeSpanEvidence",
+      "type": "object"
+    },
+    "Confidence": {
+      "description": "Ordinal, derived from evidence and verification. Not a probability.",
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ],
+      "title": "Confidence",
+      "type": "string"
+    },
+    "ConfigEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "key_path": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Key Path",
+          "type": "string"
+        },
+        "kind": {
+          "const": "config",
+          "default": "config",
+          "title": "Kind",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "key_path"
+      ],
+      "title": "ConfigEvidence",
+      "type": "object"
+    },
+    "Cvss": {
+      "additionalProperties": false,
+      "properties": {
+        "justification": {
+          "additionalProperties": {
+            "maxLength": 20000,
+            "type": "string"
+          },
+          "propertyNames": {
+            "maxLength": 500,
+            "minLength": 1
+          },
+          "title": "Justification",
+          "type": "object"
+        },
+        "score": {
+          "anyOf": [
+            {
+              "maximum": 10.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Score"
+        },
+        "status": {
+          "$ref": "#/$defs/CvssStatus"
+        },
+        "vector": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "pattern": "^CVSS:4\\.0/[A-Za-z0-9:/]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vector"
+        },
+        "version": {
+          "const": "4.0",
+          "default": "4.0",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "Cvss",
+      "type": "object"
+    },
+    "CvssStatus": {
+      "enum": [
+        "computed",
+        "provisional",
+        "unavailable"
+      ],
+      "title": "CvssStatus",
+      "type": "string"
+    },
+    "DependencyEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "advisory_id": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Advisory Id",
+          "type": "string"
+        },
+        "advisory_source": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Advisory Source",
+          "type": "string"
+        },
+        "database_date": {
+          "format": "date-time",
+          "title": "Database Date",
+          "type": "string"
+        },
+        "ecosystem": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Ecosystem",
+          "type": "string"
+        },
+        "kind": {
+          "const": "dependency",
+          "default": "dependency",
+          "title": "Kind",
+          "type": "string"
+        },
+        "manifest_path": {
+          "title": "Manifest Path",
+          "type": "string"
+        },
+        "package": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Package",
+          "type": "string"
+        },
+        "version": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ecosystem",
+        "package",
+        "version",
+        "manifest_path",
+        "advisory_id",
+        "advisory_source",
+        "database_date"
+      ],
+      "title": "DependencyEvidence",
+      "type": "object"
+    },
+    "Effort": {
+      "enum": [
+        "trivial",
+        "small",
+        "medium",
+        "large"
+      ],
+      "title": "Effort",
+      "type": "string"
+    },
+    "Finding": {
+      "additionalProperties": false,
+      "properties": {
+        "asvs": {
+          "items": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Asvs",
+          "type": "array"
+        },
+        "category": {
+          "$ref": "#/$defs/Category"
+        },
+        "confidence": {
+          "$ref": "#/$defs/Confidence"
+        },
+        "cve": {
+          "items": {
+            "pattern": "^CVE-\\d{4}-\\d{4,}$",
+            "type": "string"
+          },
+          "title": "Cve",
+          "type": "array"
+        },
+        "cvss": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Cvss"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "cwe": {
+          "items": {
+            "pattern": "^CWE-\\d{1,5}$",
+            "type": "string"
+          },
+          "title": "Cwe",
+          "type": "array"
+        },
+        "description": {
+          "maxLength": 20000,
+          "title": "Description",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "absence": "#/$defs/AbsenceEvidence",
+                "code_span": "#/$defs/CodeSpanEvidence",
+                "config": "#/$defs/ConfigEvidence",
+                "dependency": "#/$defs/DependencyEvidence",
+                "scanner_result": "#/$defs/ScannerResultEvidence"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/CodeSpanEvidence"
+              },
+              {
+                "$ref": "#/$defs/ScannerResultEvidence"
+              },
+              {
+                "$ref": "#/$defs/DependencyEvidence"
+              },
+              {
+                "$ref": "#/$defs/ConfigEvidence"
+              },
+              {
+                "$ref": "#/$defs/AbsenceEvidence"
+              }
+            ]
+          },
+          "maxItems": 200,
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        },
+        "existing_mitigations": {
+          "items": {
+            "$ref": "#/$defs/Mitigation"
+          },
+          "title": "Existing Mitigations",
+          "type": "array"
+        },
+        "finding_id": {
+          "format": "uuid",
+          "title": "Finding Id",
+          "type": "string"
+        },
+        "fingerprint": {
+          "pattern": "^fp1:[a-z_]+:[0-9a-f]{8,64}$",
+          "title": "Fingerprint",
+          "type": "string"
+        },
+        "first_seen": {
+          "$ref": "#/$defs/Sighting"
+        },
+        "impact": {
+          "anyOf": [
+            {
+              "maxLength": 20000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Impact"
+        },
+        "kind": {
+          "$ref": "#/$defs/FindingKind"
+        },
+        "last_seen": {
+          "$ref": "#/$defs/Sighting"
+        },
+        "lifecycle_status": {
+          "$ref": "#/$defs/LifecycleStatus",
+          "default": "new"
+        },
+        "locations": {
+          "items": {
+            "$ref": "#/$defs/Location"
+          },
+          "maxItems": 200,
+          "title": "Locations",
+          "type": "array"
+        },
+        "open_questions": {
+          "items": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Open Questions",
+          "type": "array"
+        },
+        "owasp": {
+          "items": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Owasp",
+          "type": "array"
+        },
+        "policy_assumptions": {
+          "items": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Policy Assumptions",
+          "type": "array"
+        },
+        "preconditions": {
+          "items": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Preconditions",
+          "type": "array"
+        },
+        "reachability": {
+          "$ref": "#/$defs/Reachability",
+          "default": "not_assessed"
+        },
+        "remediation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Remediation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "repository_revision": {
+          "$ref": "#/$defs/RepositoryRevision"
+        },
+        "requires_dynamic_validation": {
+          "default": false,
+          "title": "Requires Dynamic Validation",
+          "type": "boolean"
+        },
+        "risk_acceptance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RiskAcceptance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "root_cause": {
+          "anyOf": [
+            {
+              "maxLength": 20000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Root Cause"
+        },
+        "root_cause_group": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Root Cause Group"
+        },
+        "scan_id": {
+          "format": "uuid",
+          "title": "Scan Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "finding/v1",
+          "default": "finding/v1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "sources": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "role": "#/$defs/RoleSource",
+                "scanner": "#/$defs/ScannerSource"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/ScannerSource"
+              },
+              {
+                "$ref": "#/$defs/RoleSource"
+              }
+            ]
+          },
+          "minItems": 1,
+          "title": "Sources",
+          "type": "array"
+        },
+        "title": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "verification_history": {
+          "items": {
+            "$ref": "#/$defs/VerificationStep"
+          },
+          "title": "Verification History",
+          "type": "array"
+        },
+        "verification_status": {
+          "$ref": "#/$defs/VerificationStatus"
+        }
+      },
+      "required": [
+        "finding_id",
+        "fingerprint",
+        "scan_id",
+        "repository_revision",
+        "title",
+        "description",
+        "category",
+        "kind",
+        "severity",
+        "confidence",
+        "verification_status",
+        "evidence",
+        "sources",
+        "first_seen",
+        "last_seen"
+      ],
+      "title": "Finding",
+      "type": "object"
+    },
+    "FindingKind": {
+      "enum": [
+        "vulnerability",
+        "logic_defect",
+        "hardening"
+      ],
+      "title": "FindingKind",
+      "type": "string"
+    },
+    "GateResult": {
+      "additionalProperties": false,
+      "properties": {
+        "block_threshold": {
+          "$ref": "#/$defs/Severity"
+        },
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reasons",
+          "type": "array"
+        },
+        "review_threshold": {
+          "$ref": "#/$defs/Severity"
+        },
+        "verdict": {
+          "$ref": "#/$defs/Verdict"
+        }
+      },
+      "required": [
+        "verdict",
+        "reasons",
+        "block_threshold",
+        "review_threshold"
+      ],
+      "title": "GateResult",
+      "type": "object"
+    },
+    "Inventory": {
+      "additionalProperties": false,
+      "properties": {
+        "languages": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Languages",
+          "type": "object"
+        },
+        "manifests": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Manifests",
+          "type": "array"
+        }
+      },
+      "title": "Inventory",
+      "type": "object"
+    },
+    "LifecycleStatus": {
+      "enum": [
+        "new",
+        "open",
+        "fixed",
+        "reintroduced",
+        "accepted_risk",
+        "dismissed"
+      ],
+      "title": "LifecycleStatus",
+      "type": "string"
+    },
+    "Location": {
+      "additionalProperties": false,
+      "properties": {
+        "end_line": {
+          "minimum": 1,
+          "title": "End Line",
+          "type": "integer"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "start_line": {
+          "minimum": 1,
+          "title": "Start Line",
+          "type": "integer"
+        },
+        "symbol": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Symbol"
+        }
+      },
+      "required": [
+        "path",
+        "start_line",
+        "end_line"
+      ],
+      "title": "Location",
+      "type": "object"
+    },
+    "ManifestSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "content_sha256": {
+          "title": "Content Sha256",
+          "type": "string"
+        },
+        "coverage_gaps": {
+          "title": "Coverage Gaps",
+          "type": "integer"
+        },
+        "exclusions": {
+          "title": "Exclusions",
+          "type": "integer"
+        },
+        "files": {
+          "title": "Files",
+          "type": "integer"
+        },
+        "truncated": {
+          "title": "Truncated",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "files",
+        "bytes",
+        "exclusions",
+        "coverage_gaps",
+        "truncated",
+        "content_sha256"
+      ],
+      "title": "ManifestSummary",
+      "type": "object"
+    },
+    "Mitigation": {
+      "additionalProperties": false,
+      "properties": {
+        "control": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Control",
+          "type": "string"
+        },
+        "line": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Line"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Path"
+        }
+      },
+      "required": [
+        "control"
+      ],
+      "title": "Mitigation",
+      "type": "object"
+    },
+    "Reachability": {
+      "enum": [
+        "reachable",
+        "unreachable",
+        "unknown",
+        "not_assessed"
+      ],
+      "title": "Reachability",
+      "type": "string"
+    },
+    "Remediation": {
+      "additionalProperties": false,
+      "properties": {
+        "acceptance_criteria": {
+          "items": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 50,
+          "title": "Acceptance Criteria",
+          "type": "array"
+        },
+        "beginner": {
+          "maxLength": 20000,
+          "title": "Beginner",
+          "type": "string"
+        },
+        "defensive_test": {
+          "anyOf": [
+            {
+              "maxLength": 20000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Defensive Test"
+        },
+        "effort": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Effort"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "professional": {
+          "maxLength": 20000,
+          "title": "Professional",
+          "type": "string"
+        },
+        "suggested_diff": {
+          "anyOf": [
+            {
+              "maxLength": 20000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Suggested Diff"
+        }
+      },
+      "required": [
+        "beginner",
+        "professional"
+      ],
+      "title": "Remediation",
+      "type": "object"
+    },
+    "RepositoryRevision": {
+      "additionalProperties": false,
+      "properties": {
+        "commit": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Commit"
+        },
+        "dirty": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dirty"
+        },
+        "manifest_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Manifest Sha256",
+          "type": "string"
+        },
+        "ref": {
+          "anyOf": [
+            {
+              "maxLength": 255,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ref"
+        },
+        "vcs": {
+          "enum": [
+            "git",
+            "none"
+          ],
+          "title": "Vcs",
+          "type": "string"
+        }
+      },
+      "required": [
+        "vcs",
+        "manifest_sha256"
+      ],
+      "title": "RepositoryRevision",
+      "type": "object"
+    },
+    "RiskAcceptance": {
+      "additionalProperties": false,
+      "properties": {
+        "accepted_at": {
+          "format": "date-time",
+          "title": "Accepted At",
+          "type": "string"
+        },
+        "accepted_by": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Accepted By",
+          "type": "string"
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expires At"
+        },
+        "reason": {
+          "maxLength": 20000,
+          "title": "Reason",
+          "type": "string"
+        },
+        "scope": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Scope",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason",
+        "accepted_by",
+        "accepted_at",
+        "scope"
+      ],
+      "title": "RiskAcceptance",
+      "type": "object"
+    },
+    "RoleSource": {
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Model",
+          "type": "string"
+        },
+        "prompt_version": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Prompt Version",
+          "type": "string"
+        },
+        "provider": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Provider",
+          "type": "string"
+        },
+        "role_id": {
+          "pattern": "^((BLUE|RED|PURPLE)-\\d{2}|CISO)$",
+          "title": "Role Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "role",
+          "default": "role",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role_id",
+        "provider",
+        "model",
+        "prompt_version"
+      ],
+      "title": "RoleSource",
+      "type": "object"
+    },
+    "ScannerResultEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "scanner_result",
+          "default": "scanner_result",
+          "title": "Kind",
+          "type": "string"
+        },
+        "result_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Result Sha256",
+          "type": "string"
+        },
+        "rule_id": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "tool": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Tool",
+          "type": "string"
+        },
+        "tool_version": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Tool Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tool",
+        "tool_version",
+        "rule_id",
+        "result_sha256"
+      ],
+      "title": "ScannerResultEvidence",
+      "type": "object"
+    },
+    "ScannerSource": {
+      "additionalProperties": false,
+      "properties": {
+        "rule": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Rule",
+          "type": "string"
+        },
+        "tool": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Tool",
+          "type": "string"
+        },
+        "type": {
+          "const": "scanner",
+          "default": "scanner",
+          "title": "Type",
+          "type": "string"
+        },
+        "version": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tool",
+        "version",
+        "rule"
+      ],
+      "title": "ScannerSource",
+      "type": "object"
+    },
+    "Severity": {
+      "enum": [
+        "critical",
+        "high",
+        "medium",
+        "low",
+        "info"
+      ],
+      "title": "Severity",
+      "type": "string"
+    },
+    "Sighting": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "title": "At",
+          "type": "string"
+        },
+        "scan_id": {
+          "format": "uuid",
+          "title": "Scan Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scan_id",
+        "at"
+      ],
+      "title": "Sighting",
+      "type": "object"
+    },
+    "ToolRun": {
+      "additionalProperties": false,
+      "description": "What happened when one scanner ran. A failure is never reported as \"no findings\".",
+      "properties": {
+        "detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detail"
+        },
+        "duration_ms": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Duration Ms",
+          "type": "integer"
+        },
+        "executable": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Executable"
+        },
+        "findings": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Findings",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Notes",
+          "type": "array"
+        },
+        "required": {
+          "title": "Required",
+          "type": "boolean"
+        },
+        "status": {
+          "$ref": "#/$defs/ToolStatus"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        }
+      },
+      "required": [
+        "name",
+        "required",
+        "status"
+      ],
+      "title": "ToolRun",
+      "type": "object"
+    },
+    "ToolStatus": {
+      "enum": [
+        "ok",
+        "failed",
+        "timeout",
+        "missing",
+        "skipped",
+        "output_too_large",
+        "parse_error"
+      ],
+      "title": "ToolStatus",
+      "type": "string"
+    },
+    "Verdict": {
+      "enum": [
+        "blocked",
+        "insufficient_coverage",
+        "review_required",
+        "conditional_pass"
+      ],
+      "title": "Verdict",
+      "type": "string"
+    },
+    "VerificationStatus": {
+      "enum": [
+        "confirmed",
+        "probable",
+        "needs_review",
+        "rejected",
+        "not_applicable"
+      ],
+      "title": "VerificationStatus",
+      "type": "string"
+    },
+    "VerificationStep": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "title": "At",
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provider"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "maxLength": 20000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "result": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Result",
+          "type": "string"
+        },
+        "step": {
+          "enum": [
+            "evidence_validation",
+            "independent_review",
+            "deduplication",
+            "adjudication"
+          ],
+          "title": "Step",
+          "type": "string"
+        }
+      },
+      "required": [
+        "step",
+        "result",
+        "at"
+      ],
+      "title": "VerificationStep",
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/D3TXL/d3argus/main/schemas/report-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "changes": {
+      "$ref": "#/$defs/Changes"
+    },
+    "coverage_gaps": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Coverage Gaps",
+      "type": "array"
+    },
+    "findings": {
+      "items": {
+        "$ref": "#/$defs/Finding"
+      },
+      "title": "Findings",
+      "type": "array"
+    },
+    "finished_at": {
+      "format": "date-time",
+      "title": "Finished At",
+      "type": "string"
+    },
+    "gate": {
+      "$ref": "#/$defs/GateResult"
+    },
+    "history_note": {
+      "title": "History Note",
+      "type": "string"
+    },
+    "inventory": {
+      "$ref": "#/$defs/Inventory"
+    },
+    "limitations": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+    },
+    "manifest": {
+      "$ref": "#/$defs/ManifestSummary"
+    },
+    "profile": {
+      "const": "deterministic",
+      "default": "deterministic",
+      "title": "Profile",
+      "type": "string"
+    },
+    "revision": {
+      "$ref": "#/$defs/RepositoryRevision"
+    },
+    "root": {
+      "title": "Root",
+      "type": "string"
+    },
+    "scan_id": {
+      "format": "uuid",
+      "title": "Scan Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "report/v1",
+      "default": "report/v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "started_at": {
+      "format": "date-time",
+      "title": "Started At",
+      "type": "string"
+    },
+    "state": {
+      "title": "State",
+      "type": "string"
+    },
+    "tool_version": {
+      "title": "Tool Version",
+      "type": "string"
+    },
+    "tools": {
+      "items": {
+        "$ref": "#/$defs/ToolRun"
+      },
+      "title": "Tools",
+      "type": "array"
+    }
+  },
+  "required": [
+    "tool_version",
+    "scan_id",
+    "started_at",
+    "finished_at",
+    "root",
+    "state",
+    "revision",
+    "manifest",
+    "inventory",
+    "tools",
+    "history_note",
+    "coverage_gaps",
+    "gate",
+    "changes",
+    "findings",
+    "limitations"
+  ],
+  "title": "AuditReport",
+  "type": "object"
+}

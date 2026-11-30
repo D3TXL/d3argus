@@ -1,8 +1,10 @@
 """Configuration schemas. Unknown keys are errors, and values are never coerced across types."""
 
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+
+from d3argus.schemas.finding import Severity
 
 MAX_PATTERNS = 256
 MAX_PATTERN_LENGTH = 512
@@ -47,9 +49,55 @@ class ScopeConfig(_Strict):
     the repository is untrusted input and exclusions could hide code from the audit."""
 
 
+ScannerName = Literal["gitleaks", "osv-scanner", "sast", "trivy"]
+ALL_SCANNERS: list[ScannerName] = ["gitleaks", "osv-scanner", "sast", "trivy"]
+
+
+def _all_scanners() -> list[ScannerName]:
+    return list(ALL_SCANNERS)
+
+
+def _required_scanners() -> list[ScannerName]:
+    return ["gitleaks", "osv-scanner", "sast"]
+
+
+class ScannersConfig(_Strict):
+    enabled: list[ScannerName] = Field(default_factory=_all_scanners)
+    required: list[ScannerName] = Field(default_factory=_required_scanners)
+    """A required scanner that is missing or fails makes the verdict INSUFFICIENT COVERAGE."""
+
+    timeout_seconds: int = Field(default=600, ge=10, le=7200)
+    scan_history: bool = True
+    """Scan git history for secrets, from a sanitized clone."""
+
+    update_advisories: bool = False
+    """Allow downloading advisory databases during audits. Off: only local databases are used."""
+
+    @model_validator(mode="after")
+    def _required_enabled(self) -> Self:
+        missing = sorted(set(self.required) - set(self.enabled))
+        if missing:
+            raise ValueError(f"required scanners must also be enabled: {', '.join(missing)}")
+        return self
+
+
+class PolicyConfig(_Strict):
+    block_threshold: Severity = Field(default=Severity.HIGH, strict=False)
+    review_threshold: Severity = Field(default=Severity.HIGH, strict=False)
+
+
+class RetentionConfig(_Strict):
+    keep_snapshots: bool = False
+    """Keep the copy of the audited files after an audit. Off by default: the copy can contain
+    the same secrets as your repository."""
+
+
 class UserConfig(_Strict):
     version: Literal[1] = 1
     scope: ScopeConfig = ScopeConfig()
+    scanners: ScannersConfig = ScannersConfig()
+    policy: PolicyConfig = PolicyConfig()
+    retention: RetentionConfig = RetentionConfig()
 
 
 class RepoScopeConfig(_Strict):
