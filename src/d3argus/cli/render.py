@@ -8,7 +8,12 @@ from rich.table import Table
 from rich.text import Text
 
 from d3argus.text import safe_text
-from d3argus.workspace.manifest import REASON_LABELS, Exclusion, SnapshotManifest
+from d3argus.workspace.manifest import (
+    REASON_LABELS,
+    Exclusion,
+    ExclusionReason,
+    SnapshotManifest,
+)
 
 MAX_EXAMPLES = 3
 MAX_GAPS_LISTED = 20
@@ -29,9 +34,15 @@ def human_bytes(size: int) -> str:
 
 
 def _field(label: str, value: str | Text) -> Text:
-    line = Text(f"{label:<13}", style="bold")
+    line = Text()
+    line.append(f"{label:<13}", style="bold")
     line.append(value if isinstance(value, Text) else Text(value))
     return line
+
+
+def _plural(count: int, singular: str, plural: str | None = None) -> str:
+    word = singular if count == 1 else (plural or f"{singular}s")
+    return f"{count:,} {word}"
 
 
 def _revision_text(manifest: SnapshotManifest) -> str:
@@ -54,9 +65,9 @@ def _repo_config_text(manifest: SnapshotManifest) -> str:
     if status.error:
         return f".d3argus.yml found, {safe_text(status.error)}"
     if status.applied:
-        return f".d3argus.yml applied ({len(status.excludes)} exclude patterns)"
+        return f".d3argus.yml applied ({_plural(len(status.excludes), 'exclude pattern')})"
     return (
-        f".d3argus.yml found, not applied ({len(status.excludes)} exclude patterns; "
+        f".d3argus.yml found, not applied ({_plural(len(status.excludes), 'exclude pattern')}; "
         "set scope.trust_repository_config to apply)"
     )
 
@@ -80,12 +91,12 @@ def render_manifest(console: Console, manifest: SnapshotManifest) -> None:
     console.print(
         _field(
             "Included",
-            f"{len(manifest.files):,} files · {human_bytes(manifest.bytes_included)} · "
-            f"{manifests} manifests and lockfiles",
+            f"{_plural(len(manifest.files), 'file')} · {human_bytes(manifest.bytes_included)} · "
+            f"{_plural(manifests, 'manifest or lockfile', 'manifests and lockfiles')}",
         ),
     )
-    gap_note = f" ({len(gaps)} coverage gaps)" if gaps else ""
-    console.print(_field("Excluded", f"{excluded_total:,} entries{gap_note}"))
+    gap_note = f" ({_plural(len(gaps), 'coverage gap')})" if gaps else ""
+    console.print(_field("Excluded", f"{_plural(excluded_total, 'entry', 'entries')}{gap_note}"))
     console.print(_field("Repo config", _repo_config_text(manifest)))
     console.print(_field("Content hash", f"sha256:{manifest.content_sha256}"))
 
@@ -101,6 +112,19 @@ def render_manifest(console: Console, manifest: SnapshotManifest) -> None:
                 examples += ", …"
             table.add_row(Text(label), Text(str(len(items))), Text(examples))
         console.print(table)
+
+    escaping = [
+        e
+        for e in manifest.exclusions
+        if e.reason is ExclusionReason.SYMLINK and e.detail and "outside the root" in e.detail
+    ]
+    if escaping:
+        console.print()
+        console.print(
+            Text("Symbolic links pointing outside the audit root (not followed):", style="bold"),
+        )
+        for link in escaping[:MAX_GAPS_LISTED]:
+            console.print(Text(f"  {safe_text(link.path)}"))
 
     if gaps:
         console.print()

@@ -140,11 +140,26 @@ def test_untrusted_names_cannot_inject_terminal_sequences(
     write(repo, "\x1b]8;;https://evil.example\x07link.bin", b"\x00")
     write(repo, "invoice\u202egpj.bin", b"\x00")
     _, out, _ = run(capsys, "scan", str(repo), "--dry-run", "--authorized")
-    assert "\x1b" not in out
+    # d3argus may style its own output (e.g. FORCE_COLOR in CI), so check for the hostile
+    # sequences themselves rather than for any escape character.
+    assert "\x1b[2J" not in out
+    assert "\x1b]8;;" not in out
     assert "\x07" not in out
     assert "\u202e" not in out
     assert "\\x1b[2Jcleared.bin" in out
     assert "\\u202e" in out
+
+
+def test_symlinks_leaving_the_root_are_called_out(
+    capsys: pytest.CaptureFixture[str], repo: Path, outside: Path
+) -> None:
+    if os.name != "posix":
+        pytest.skip("symlink creation needs privileges on Windows")
+    (repo / "deploy_key").symlink_to(outside / "id_ed25519")
+    write(repo, "app.py")
+    _, out, _ = run(capsys, "scan", str(repo), "--dry-run", "--authorized")
+    assert "pointing outside the audit root" in out
+    assert "1 file ·" in out
 
 
 def test_internal_errors_map_to_exit_code_4_without_a_traceback(

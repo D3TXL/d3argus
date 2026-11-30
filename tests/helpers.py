@@ -15,10 +15,8 @@ from d3argus.workspace.walker import build_manifest
 def write(root: Path, rel: str, content: str | bytes = "print('hello')\n") -> Path:
     path = root / rel
     path.parent.mkdir(parents=True, exist_ok=True)
-    if isinstance(content, bytes):
-        path.write_bytes(content)
-    else:
-        path.write_text(content, encoding="utf-8")
+    # Always bytes: text mode would turn "\n" into "\r\n" on Windows and change the hashes.
+    path.write_bytes(content if isinstance(content, bytes) else content.encode("utf-8"))
     return path
 
 
