@@ -1,5 +1,6 @@
 """Configuration schemas. Unknown keys are errors, and values are never coerced across types."""
 
+from datetime import date
 from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
@@ -81,9 +82,25 @@ class ScannersConfig(_Strict):
         return self
 
 
+class AcceptedRisk(_Strict):
+    """A reviewed finding the release gate should no longer act on, until it expires.
+
+    Matched by scanner rule and path, not by fingerprint: secret fingerprints use a key that is
+    different on every installation, so they cannot be written into a shared configuration."""
+
+    rule: str = Field(min_length=1, max_length=200)
+    """The scanner rule, as shown in a finding's source (for example ``private-key``)."""
+    path: GlobPattern
+    reason: str = Field(min_length=10, max_length=1000)
+    expires: date = Field(strict=False)
+    """Required: an acceptance has to be looked at again."""
+
+
 class PolicyConfig(_Strict):
     block_threshold: Severity = Field(default=Severity.HIGH, strict=False)
     review_threshold: Severity = Field(default=Severity.HIGH, strict=False)
+    accepted: list[AcceptedRisk] = Field(default_factory=list, max_length=200)
+    """Only from user configuration. In-repository configuration can never accept a risk."""
 
 
 class RetentionConfig(_Strict):

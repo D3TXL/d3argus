@@ -1,5 +1,6 @@
 import json
 import shutil
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -214,3 +215,50 @@ def test_context_engine_failure_does_not_stop_the_audit(
     assert report.context is None
     assert report.tools[0].status is ToolStatus.FAILED
     assert report.gate.verdict is Verdict.CONDITIONAL_PASS
+
+
+def test_accepted_risks_are_visible_but_do_not_block(repo: Path) -> None:
+    from d3argus.config.models import AcceptedRisk, PolicyConfig
+
+    write(repo, "app.py", "danger()\n")
+    write(repo, "other.py", "danger()\n")
+    accept = AcceptedRisk(
+        rule="fake-rule",
+        path="app.py",
+        reason="Reviewed: the call is a test double.",
+        expires="2099-01-01",  # type: ignore[arg-type]
+    )
+    expired = accept.model_copy(update={"path": "other.py", "expires": date(2020, 1, 1)})
+    config = ONLY_FAKE.model_copy(update={"policy": PolicyConfig(accepted=[accept, expired])})
+    report = audit(repo, FakeAdapter("sast", [Hit("app.py", 1), Hit("other.py", 1)]), config)
+    by_path = {f.locations[0].path: f for f in report.findings}
+    assert by_path["app.py"].lifecycle_status is LifecycleStatus.ACCEPTED_RISK
+    assert by_path["app.py"].risk_acceptance is not None
+    assert by_path["app.py"].risk_acceptance.reason == "Reviewed: the call is a test double."
+    assert by_path["other.py"].lifecycle_status is not LifecycleStatus.ACCEPTED_RISK  # expired
+    assert report.gate.verdict is Verdict.BLOCKED  # other.py still blocks
+
+    only_accepted = audit(repo, FakeAdapter("sast", [Hit("app.py", 1)]), config)
+    assert only_accepted.gate.verdict is Verdict.CONDITIONAL_PASS
+
+
+def test_repository_configuration_cannot_accept_risks() -> None:
+    from pydantic import ValidationError
+
+    from d3argus.config.models import RepoConfig
+
+    with pytest.raises(ValidationError):
+        RepoConfig.model_validate(
+            {
+                "policy": {
+                    "accepted": [
+                        {
+                            "rule": "x",
+                            "path": "*",
+                            "reason": "trust me please",
+                            "expires": "2099-01-01",
+                        }
+                    ]
+                }
+            }
+        )

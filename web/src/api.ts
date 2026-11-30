@@ -138,6 +138,12 @@ export interface Finding {
   confidence: string;
   verification_status: Status;
   lifecycle_status: string;
+  risk_acceptance?: {
+    reason: string;
+    accepted_by: string;
+    scope: string;
+    expires_at?: string | null;
+  } | null;
   requires_dynamic_validation: boolean;
   locations: Location[];
   evidence: Evidence[];

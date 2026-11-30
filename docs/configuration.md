@@ -39,10 +39,27 @@ scanners:
 policy:
   block_threshold: high     # confirmed findings at or above => BLOCKED
   review_threshold: high    # unconfirmed findings at or above => REVIEW REQUIRED
+  accepted:                 # reviewed findings the gate stops acting on, until they expire
+    - rule: private-key
+      path: tests/fixtures/**
+      reason: Synthetic keys in test fixtures; none of them is a real credential.
+      expires: 2027-06-30
 
 retention:
   keep_snapshots: false     # the snapshot can contain the same secrets as your repository
 ```
+
+### Accepted risks
+
+An entry in `policy.accepted` tells the release gate to stop acting on findings from one scanner
+rule in matching paths. It is for reviewed false positives and decisions you have made, such as a
+synthetic key committed to a test. Every entry needs a reason and an expiry date; expired entries
+are ignored. Accepted findings stay in the report, marked `accepted_risk` with the reason, scope and
+expiry, so nothing disappears silently.
+
+Entries match by rule and path rather than by fingerprint because secret fingerprints use a key that
+differs on every installation. Configuration inside an audited repository can never accept a risk
+([ADR-0008](adr/0008-repository-configuration-is-untrusted.md)).
 
 ### Glob patterns
 

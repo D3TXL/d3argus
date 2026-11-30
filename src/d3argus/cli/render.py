@@ -203,7 +203,9 @@ def render_findings(console: Console, findings: list["Finding"]) -> None:
     for finding in ordered:
         table.add_row(
             Text(finding.severity.value, style=_SEVERITY_STYLE[finding.severity.value]),
-            Text(
+            Text("accepted risk", style="dim")
+            if finding.lifecycle_status.value == "accepted_risk"
+            else Text(
                 finding.verification_status.value.replace("_", " "),
                 style=_STATUS_STYLE[finding.verification_status.value],
             ),

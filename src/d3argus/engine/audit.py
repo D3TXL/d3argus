@@ -16,7 +16,7 @@ from uuid import UUID, uuid4
 
 from d3argus import __version__
 from d3argus.appdirs import AppDirs, ensure_private_dir
-from d3argus.config.models import UserConfig
+from d3argus.config.models import AcceptedRisk, UserConfig
 from d3argus.context.builder import build_context
 from d3argus.context.checks import context_findings
 from d3argus.context.model import ApplicationContext
@@ -30,10 +30,13 @@ from d3argus.schemas.finding import (
     Finding,
     LifecycleStatus,
     RepositoryRevision,
+    RiskAcceptance,
+    ScannerSource,
     Sighting,
 )
 from d3argus.storage.db import Storage
 from d3argus.verification.evidence import deduplicate, validate_evidence
+from d3argus.workspace.globs import Glob
 from d3argus.workspace.history import sanitized_clone
 from d3argus.workspace.manifest import SnapshotManifest
 from d3argus.workspace.walker import build_manifest
@@ -116,6 +119,42 @@ def _with_history(findings: list[Finding], earlier: Mapping[str, str]) -> list[F
     return tracked
 
 
+def _accept(
+    findings: list[Finding], accepted: list[AcceptedRisk], now: datetime, source: str
+) -> list[Finding]:
+    """Mark findings covered by a current acceptance. They stay in the report, visibly."""
+    if not accepted:
+        return findings
+    current = [(a, Glob.compile(a.path)) for a in accepted if a.expires >= now.date()]
+    result = []
+    for finding in findings:
+        rules = {s.rule for s in finding.sources if isinstance(s, ScannerSource)}
+        paths = {loc.path for loc in finding.locations}
+        match = next(
+            (
+                a
+                for a, glob in current
+                if a.rule in rules and any(glob.matches_file(p) for p in paths)
+            ),
+            None,
+        )
+        if match is not None:
+            finding = finding.model_copy(
+                update={
+                    "lifecycle_status": LifecycleStatus.ACCEPTED_RISK,
+                    "risk_acceptance": RiskAcceptance(
+                        reason=match.reason,
+                        accepted_by=source,
+                        accepted_at=now,
+                        scope=f"rule {match.rule} in {match.path}",
+                        expires_at=datetime.combine(match.expires, datetime.max.time(), UTC),
+                    ),
+                },
+            )
+        result.append(finding)
+    return result
+
+
 def run_audit(
     root: Path,
     config: UserConfig,
@@ -184,6 +223,7 @@ def run_audit(
         unique, _ = deduplicate(validated)
         previous = storage.previous_scan(str(root), sid)
         findings = _with_history(unique, storage.first_seen_by_fingerprint(str(root), sid))
+        findings = _accept(findings, config.policy.accepted, started, "user configuration")
         previous_prints = storage.fingerprints(previous) if previous else set()
         current_prints = {f.fingerprint for f in findings}
         changes = Changes(

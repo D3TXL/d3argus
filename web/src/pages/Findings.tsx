@@ -84,6 +84,13 @@ function Detail({ finding, shortId, onClose }: { finding: Finding; shortId?: str
         </div>
 
         <div className="space-y-5 px-5 py-4">
+          {finding.risk_acceptance && (
+            <p className="rounded-md border border-line bg-ink-950/60 px-3 py-2 text-[12.5px] text-muted">
+              <span className="font-medium text-fg">Accepted risk</span> ({finding.risk_acceptance.scope},
+              until {finding.risk_acceptance.expires_at?.slice(0, 10) ?? "revoked"}):{" "}
+              {finding.risk_acceptance.reason}
+            </p>
+          )}
           {finding.verification_status === "needs_review" && (
             <p className="rounded-md border border-amber-400/25 bg-amber-400/5 px-3 py-2 text-[12.5px] text-amber-100">
               Unconfirmed: this is a hypothesis that needs a human look. It can ask for review; it can never
@@ -271,7 +278,11 @@ export function Findings() {
                     <SeverityBadge severity={finding.severity} />
                   </td>
                   <td className="px-2 py-2.5">
-                    <StatusText status={finding.verification_status} />
+                    {finding.lifecycle_status === "accepted_risk" ? (
+                      <span className="text-[12.5px] text-dim">accepted risk</span>
+                    ) : (
+                      <StatusText status={finding.verification_status} />
+                    )}
                   </td>
                   <td className="min-w-0 px-2 py-2.5">
                     <span className="block truncate">
