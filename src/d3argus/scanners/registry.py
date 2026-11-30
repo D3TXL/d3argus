@@ -23,5 +23,6 @@ def locate(adapter: Adapter) -> tuple[str, str] | None:
             continue
         probe = run_probe([path, *adapter.version_args], extra_env=adapter.env)
         version = probe.first_line if probe and probe.first_line else "unknown"
-        return path, version.removeprefix(f"{name} version: ").removeprefix(f"{name} ")[:100]
+        version = version.removeprefix(f"{name} version: ").removeprefix(f"{name} ")
+        return path, version.removeprefix("Version: ").removeprefix("version ")[:100]
     return None

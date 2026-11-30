@@ -61,7 +61,7 @@ def _location(route: Route, line: int | None = None) -> Location:
 
 
 def _code(ctx: ScanContext, path: str, line: int) -> list[Evidence]:
-    for size in (8, 4, 1):
+    for size in (4, 2, 1):
         span = ctx.code_span(path, line, line + size - 1)
         if span is not None:
             return [span]
