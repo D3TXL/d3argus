@@ -1,0 +1,8 @@
+# Configuration used by CI to audit d3argus with itself.
+version: 1
+scope:
+  exclude:
+    - "tests/rules/**"   # intentionally vulnerable samples that test the SAST rules
+scanners:
+  enabled: [gitleaks, osv-scanner, sast, trivy]
+  required: [gitleaks, osv-scanner, sast, trivy]

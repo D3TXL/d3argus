@@ -109,3 +109,52 @@ jobs:
           uv pip install --python /tmp/smoke dist/*.whl
           /tmp/smoke/bin/d3argus --version
           /tmp/smoke/bin/d3argus scan . --dry-run --authorized --format json > /dev/null
+
+  scanners:
+    name: Real scanners and self-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+      OSV_SCANNER_VERSION: "2.4.0"
+      OSV_SCANNER_SHA256: "15314940c10d26af9c6649f150b8a47c1262e8fc7e17b1d1029b0e479e8ed8a0"
+      TRIVY_VERSION: "0.76.2"
+      TRIVY_SHA256: "bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf"
+      SEMGREP_VERSION: "1.168.0"
+      SEMGREP_ENABLE_VERSION_CHECK: "0"
+      SEMGREP_SEND_METRICS: "off"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.12"
+      - name: Install scanners (pinned versions, verified checksums)
+        run: |
+          bin="$RUNNER_TEMP/bin"
+          mkdir -p "$bin" && cd "$bin"
+          curl -sSfL -o gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum --check --strict
+          tar -xzf gitleaks.tar.gz gitleaks
+          curl -sSfL -o osv-scanner \
+            "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64"
+          echo "${OSV_SCANNER_SHA256}  osv-scanner" | sha256sum --check --strict
+          chmod +x osv-scanner
+          curl -sSfL -o trivy.tar.gz \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  trivy.tar.gz" | sha256sum --check --strict
+          tar -xzf trivy.tar.gz trivy
+          echo "$bin" >> "$GITHUB_PATH"
+      - name: Install Semgrep CE
+        run: uv tool install "semgrep==${SEMGREP_VERSION}"
+      - run: uv sync --locked
+      - name: Rule tests
+        run: semgrep scan --test --metrics off --disable-version-check --config src/d3argus/rules tests/rules
+      - name: Integration tests against real scanners
+        run: uv run pytest -q tests/integration tests/security
+      - name: Audit d3argus with itself
+        run: uv run d3argus scan . --authorized --update-advisories --config configs/self-audit.yml --report-out "$RUNNER_TEMP/self-audit.json"
