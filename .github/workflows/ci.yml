@@ -54,6 +54,44 @@ jobs:
       - run: uv sync --locked
       - run: uv run pytest --cov --cov-report=term-missing:skip-covered
 
+  web:
+    name: Dashboard interface
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - run: npm ci --ignore-scripts
+      - run: npm audit --audit-level=moderate
+      - run: npm run format:check
+      - run: npm run build
+      - name: The committed build matches the sources
+        run: git diff --exit-code -- ../src/d3argus/api/static
+
+  e2e:
+    name: Dashboard end to end
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - run: uv run playwright install --with-deps chromium
+      - run: uv run pytest tests/e2e -v
+        env:
+          D3ARGUS_E2E: "1"
+
   dependencies:
     name: Dependency audit
     runs-on: ubuntu-latest
@@ -109,6 +147,11 @@ jobs:
           uv pip install --python /tmp/smoke dist/*.whl
           /tmp/smoke/bin/d3argus --version
           /tmp/smoke/bin/d3argus scan . --dry-run --authorized --format json > /dev/null
+          /tmp/smoke/bin/d3argus dashboard --help > /dev/null
+      - name: The wheel ships the dashboard interface and its licenses
+        run: |
+          unzip -l dist/*.whl | grep -q "d3argus/api/static/index.html"
+          unzip -l dist/*.whl | grep -q "d3argus/api/static/THIRD_PARTY_LICENSES.md"
 
   scanners:
     name: Real scanners and self-audit
