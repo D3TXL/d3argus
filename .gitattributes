@@ -1,0 +1,10 @@
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary
+
+# Test fixtures are intentionally vulnerable sample code; keep them out of language stats.
+tests/fixtures/** linguist-vendored
+benchmarks/corpus/** linguist-vendored
