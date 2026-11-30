@@ -1,3 +1,4 @@
+import json
 import sys
 from pathlib import Path
 
@@ -30,9 +31,12 @@ def test_parent_secrets_are_not_inherited(tmp_path: Path, monkeypatch: pytest.Mo
         workdir=tmp_path / "w",
         timeout=30,
     )
+    env = json.loads(run.stdout)
+    assert "ANTHROPIC_API_KEY" not in env
+    assert "AWS_SECRET_ACCESS_KEY" not in env
     assert b"should-not-leak" not in run.stdout
     assert b"also-secret" not in run.stdout
-    assert str(tmp_path / "w" / "home").encode() in run.stdout
+    assert Path(env["HOME"]) == tmp_path / "w" / "home"
 
 
 def test_working_directory_is_private_and_neutral(tmp_path: Path) -> None:
