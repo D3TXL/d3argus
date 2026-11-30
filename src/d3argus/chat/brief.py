@@ -6,7 +6,7 @@ the model cites and the interface links back. The repository path is reduced to 
 component, so a home directory never reaches a provider.
 """
 
-import posixpath
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -111,6 +111,12 @@ def _routes_block(context: dict[str, Any] | None) -> str:
     return "\n".join(lines)
 
 
+def folder_name(root: str) -> str:
+    """Last component of a POSIX or Windows path. The full path can contain a user name."""
+    parts = [part for part in re.split(r"[\\/]", root) if part and not part.endswith(":")]
+    return parts[-1] if parts else "unknown"
+
+
 def build_brief(report: dict[str, Any], *, limit: int = MAX_BRIEF_CHARS) -> Brief:
     findings = [f for f in report.get("findings", []) if f["verification_status"] != "rejected"]
     # Most severe first, confirmed before unconfirmed; the interface numbers findings the same way.
@@ -128,7 +134,7 @@ def build_brief(report: dict[str, Any], *, limit: int = MAX_BRIEF_CHARS) -> Brie
         for t in report.get("tools", [])
     )
     head = [
-        f"Repository: {posixpath.basename(str(report.get('root', '')).rstrip('/')) or 'unknown'}",
+        f"Repository: {folder_name(str(report.get('root', '')))}",
         f"Audit: {report.get('scan_id')} finished {report.get('finished_at', '')[:19]}",
         f"Revision: {revision.get('commit') or 'not a git repository'}",
         f"Verdict: {str(gate.get('verdict', '')).upper()} - {'; '.join(gate.get('reasons', []))}",

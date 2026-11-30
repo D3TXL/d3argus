@@ -207,6 +207,17 @@ def test_openai_model_list_keeps_chat_models(model: str) -> None:
     assert asyncio.run(models()) == [model]
 
 
+def test_ollama_context_window_fits_the_prompt() -> None:
+    from d3argus.providers.ollama import context_window
+
+    small = REQUEST.model_copy(update={"max_output_tokens": 512})
+    assert context_window(small) == 4096
+    large = small.model_copy(update={"system": "x" * 70_000})
+    assert context_window(large) >= 70_000 / 3.5 + 512
+    huge = small.model_copy(update={"system": "x" * 900_000})
+    assert context_window(huge) == 65536
+
+
 def test_ollama_chat_streams_locally() -> None:
     request = REQUEST.model_copy(update={"model": "llama3.2:3b"})
     events = run(Ollama("http://127.0.0.1:11434", fake_ollama_transport()).stream(request))

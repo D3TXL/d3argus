@@ -35,6 +35,13 @@ class OllamaUnavailableError(Exception):
     pass
 
 
+def context_window(request: ChatRequest) -> int:
+    """Tokens to ask Ollama for: the prompt (about 3.5 characters per token) plus the answer."""
+    characters = len(request.system) + sum(len(m.content) for m in request.messages)
+    needed = int(characters / 3.5) + request.max_output_tokens + 512
+    return max(4096, min(65536, 1 << (needed - 1).bit_length()))
+
+
 def valid_model_name(name: str) -> bool:
     return len(name) <= 200 and MODEL_NAME.match(name) is not None
 
@@ -140,7 +147,12 @@ class Ollama:
                 *(m.model_dump() for m in request.messages),
             ],
             "stream": True,
-            "options": {"num_predict": request.max_output_tokens},
+            "options": {
+                "num_predict": request.max_output_tokens,
+                # Ollama's default context is a few thousand tokens and silently drops the start
+                # of the prompt beyond it, which is where the audit is. Size it to the request.
+                "num_ctx": context_window(request),
+            },
         }
         try:
             async with self._client.stream(
