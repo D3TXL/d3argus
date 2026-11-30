@@ -118,6 +118,7 @@ the table above is design, not yet implemented.
 | T-09 secrets at rest | gitleaks report read from stdout; secrets masked in all stored text and fingerprinted with a keyed HMAC | `test_real_secret_is_detected_and_never_stored_in_plaintext` (scans every file in the data directory) |
 | T-18 silent coverage loss | every tool run has a status; failed or missing required scanners force INSUFFICIENT COVERAGE | `tests/integration/test_audit.py` |
 | T-08 resource exhaustion | file, size, depth and recording limits; FIFOs never opened | `tests/unit/test_walker_scope.py`, `test_fifo_is_never_opened` |
+| T-08 hostile code in the context engine | `context/`: code is parsed, never imported or executed; 1 MB per file, 20,000 files and 5,000 routes; names clipped to 300 characters; parse failures recorded; an engine crash marks the `context` run as failed and the audit continues | `tests/security/test_context_hostile.py`, `test_context_engine_failure_does_not_stop_the_audit` |
 | T-12 terminal escapes | `text.py`, Rich markup disabled | `tests/unit/test_text.py` (property-based), `test_untrusted_names_cannot_inject_terminal_sequences` |
 | T-15 local permissions | `appdirs.py`, `cli/app.py` (`0700` directories, `0600` files) | `test_init_creates_private_configuration` |
 | T-17 repository configuration | `config/yamlsafe.py`, `walker.py` | `tests/security/test_repository_config.py`, `tests/security/test_config_attacks.py` |

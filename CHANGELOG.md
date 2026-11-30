@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Context engine: routes, guards and data access recovered by parsing Next.js (App Router, Pages API, server actions, middleware and proxy matchers), Express and FastAPI applications, with nothing imported or executed.
+- `d3argus routes`, and a `context/v1` section in every audit report.
+- Review checks for unauthenticated sensitive routes, webhooks without signature verification, and record lookups by id without an owner or tenant filter. They are always `needs_review` and never block on their own.
+- Fixture applications with hand-labeled ground truth; route and guard extraction is held to at least 95% precision and recall.
+
+### Fixed
+
+- The subprocess environment test compared JSON-escaped Windows paths as raw bytes.
+
+### Earlier in this release
+
 - Deterministic audits with `d3argus scan`: snapshot, inventory, scanners, evidence validation, release gate and a `report/v1` JSON report.
 - Adapters for Gitleaks, OSV-Scanner, Opengrep/Semgrep CE and Trivy, run in an isolated subprocess runner.
 - Secret scanning of git history from a sanitized clone that cannot execute repository-controlled git configuration.

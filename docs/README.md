@@ -8,6 +8,7 @@
 | [Scope and limitations](scope-and-limitations.md) | What a static, evidence-first auditor can and cannot tell you |
 | [Support matrix](support-matrix.md) | Planned stacks and control families, with their static limits |
 | [Architecture overview](architecture/overview.md) | Components, audit lifecycle, repository layout, technology choices |
+| [Context engine](architecture/context.md) | Routes, guards and data access recovered from the code, review checks, accuracy and limits |
 | [AI review](architecture/ai-review.md) | Review roles, providers, budgets, prompt-injection posture |
 | [Verification](architecture/verification.md) | Evidence, adjudication, severity and confidence, release gate, benchmark |
 | [Privacy](architecture/privacy.md) | Data classes, egress controls, offline enforcement per platform |

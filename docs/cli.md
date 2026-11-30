@@ -7,8 +7,8 @@
 
 ### `d3argus scan PATH`
 
-Runs a deterministic audit: snapshot, inventory, scanners, evidence validation, release gate,
-report. Requires the same authorization confirmation as a dry run.
+Runs a deterministic audit: snapshot, inventory, application context, scanners, evidence
+validation, release gate, report. Requires the same authorization confirmation as a dry run.
 
 | Option | Description |
 | --- | --- |
@@ -21,6 +21,19 @@ report. Requires the same authorization confirmation as a dry run.
 
 The exit code follows the verdict: `1` for BLOCKED, `3` for INSUFFICIENT COVERAGE, `0` for REVIEW
 REQUIRED and CONDITIONAL PASS.
+
+### `d3argus routes PATH`
+
+Prints the application's routes with their guards, data access and handler location, as recovered
+by the [context engine](architecture/context.md). No scanner runs and nothing is executed: the
+files are copied to a private snapshot, parsed, and the snapshot is deleted.
+
+| Option | Description |
+| --- | --- |
+| `--authorized` | Confirms you are allowed to audit this code. |
+| `--unguarded` | Only list routes where no guard was found. |
+| `--format text\|json` | Table (default) or the full `context/v1` document on stdout. |
+| `--config FILE` | Use this configuration file (its scope rules apply). |
 
 ### `d3argus status`, `findings ID`, `report ID`, `purge ID|--all`
 
