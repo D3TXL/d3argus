@@ -23,6 +23,25 @@ ENV_VARS: dict[CloudProvider, str] = {
     "openai": "OPENAI_API_KEY",
 }
 _KEY = re.compile(r"^[A-Za-z0-9_\-.]{20,300}$")
+_EMBEDDED = re.compile(r"(?<![A-Za-z0-9_\-])sk-[A-Za-z0-9_\-]{16,300}")
+"""A provider key inside a longer paste: a header line, a quoted value, an example command."""
+
+
+def clean_key(pasted: str) -> str:
+    """The key itself from what the user pasted. People often copy a whole line from a provider's
+    example (``x-api-key: sk-…``, a curl command, a quoted value); when it holds exactly one key,
+    that key is used. The pasted text is never echoed back in errors."""
+    text = pasted.strip().strip("'\"").strip()
+    if _KEY.match(text):
+        return text
+    found: set[str] = set(_EMBEDDED.findall(pasted))
+    if len(found) == 1:
+        return found.pop()
+    raise ConfigError(
+        "paste only the key itself: it starts with sk- and has no spaces, quotes or other text"
+        if len(found) == 0
+        else "that text holds more than one key; paste only the one to use"
+    )
 
 
 @dataclass(frozen=True)
@@ -78,9 +97,7 @@ class KeyStore:
         return KeyStatus(False, None, None)
 
     def set(self, provider: CloudProvider, key: str) -> None:
-        key = key.strip()
-        if not _KEY.match(key):
-            raise ConfigError("that does not look like an API key")
+        key = clean_key(key)
         if self.backend() is None:
             raise ConfigError(
                 f"no keychain is available here; set {ENV_VARS[provider]} in the environment",
