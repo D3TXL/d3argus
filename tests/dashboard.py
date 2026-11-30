@@ -117,10 +117,13 @@ def fake_ollama_transport(models: list[str] | None = None) -> httpx2.MockTranspo
     return httpx2.MockTransport(handler)
 
 
+QWEN_ID = "qwen3-30b-a3b-instruct-2507-mlx"
+"""An LM Studio model identifier (LM Studio calls the field ``key``; it is not a secret)."""
+
 STUDIO_MODELS = [
     {
         "type": "llm",
-        "key": "qwen3-30b-a3b-instruct-2507-mlx",
+        "key": QWEN_ID,
         "display_name": "Qwen3 30B A3B Instruct 2507",
         "size_bytes": 17_190_788_021,
         "params_string": "30B",

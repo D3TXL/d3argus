@@ -1,3 +1,6 @@
 # Reviewed false positives in git history. Each line is a gitleaks fingerprint (commit:file:rule:line).
 # Synthetic private key used to test egress masking; the file now assembles it at runtime.
 646241ab115ed524b72f21a3ec2cd1f1f8594c47:tests/security/test_dashboard_boundary.py:private-key:181
+# LM Studio model identifiers in a field named "key" (not secrets)
+a398d642a936aaebe6ebb79dcf5ecbbafa4d65bd:tests/dashboard.py:generic-api-key:123
+a398d642a936aaebe6ebb79dcf5ecbbafa4d65bd:src/d3argus/providers/lmstudio.py:generic-api-key:33

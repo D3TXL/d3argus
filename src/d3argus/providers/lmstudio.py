@@ -30,7 +30,7 @@ from d3argus.providers.egress import http_client, loopback_url
 
 DEFAULT_PORT = 1234
 MODEL_KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-/@:]{0,199}$")
-"""LM Studio model keys: ``qwen3-30b-a3b-instruct-2507-mlx``, ``publisher/model``."""
+"""How LM Studio names a model: ``publisher/model`` or a short name with size and format."""
 
 Runner = Callable[[str, Sequence[str], float], Captured]
 
