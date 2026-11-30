@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="title desc">
+  <title id="title">d3argus</title>
+  <desc id="desc">Evidence-first security audits for your codebase. Detect, challenge, verify, report.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B0F15"/>
+      <stop offset="1" stop-color="#0F151E"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="196" cy="160" r="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8B5CF6" stop-opacity="0.22"/>
+      <stop offset="0.55" stop-color="#3B82F6" stop-opacity="0.055"/>
+      <stop offset="1" stop-color="#3B82F6" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1.1" fill="#FFFFFF" fill-opacity="0.045"/>
+    </pattern>
+    <clipPath id="frame"><rect width="1280" height="320" rx="20"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+  <rect width="1280" height="320" fill="url(#bg)"/>
+  <rect width="1280" height="320" fill="url(#dots)"/>
+  <rect width="1280" height="320" fill="url(#glow)"/>
+  <circle cx="1190" cy="160" r="90" fill="none" stroke="#FFFFFF" stroke-opacity="0.05" stroke-width="1"/>
+  <circle cx="1190" cy="160" r="150" fill="none" stroke="#FFFFFF" stroke-opacity="0.05" stroke-width="1"/>
+  <circle cx="1190" cy="160" r="210" fill="none" stroke="#FFFFFF" stroke-opacity="0.05" stroke-width="1"/>
+  <circle cx="1190" cy="160" r="270" fill="none" stroke="#FFFFFF" stroke-opacity="0.05" stroke-width="1"/>
+  <circle cx="1190" cy="160" r="330" fill="none" stroke="#FFFFFF" stroke-opacity="0.05" stroke-width="1"/>
+  <g>
+    <circle cx="196.0" cy="42.0" r="2.0" fill="#8D99AA" opacity="0.28"/>
+    <circle cx="222.3" cy="45.0" r="2.0" fill="#8D99AA" opacity="0.28"/>
+    <circle cx="247.2" cy="53.7" r="2.0" fill="#8D99AA" opacity="0.28"/>
+    <circle cx="269.6" cy="67.7" r="2.6" fill="#3B82F6" opacity="0.9"/>
+    <circle cx="288.3" cy="86.4" r="2.0" fill="#8D99AA" opacity="0.28"/>
+    <circle cx="302.3" cy="108.8" r="2.0" fill="#8D99AA" opacity="0.28"/>
+    <circle cx="311.0" cy="133.7" r="2.0" fill="#8D99AA" opacity="0.28"/>
+    <circle cx="314.0" cy="160.0" r="2.0" fill="#8D99AA" opacity="0.28"/>
+    <circle cx="311.0" cy="186.3" r="2.0" fill="#8D99AA" opacity="0.28"/>
+    <circle cx="302.3" cy="211.2" r="2.0" fill="#8D99AA" opacity="0.28"/>
+    <circle cx="288.3" cy="233.6" r="2.6" fill="#3B82F6" opacity="0.9"/>
+    <circle cx="269.6" cy="252.3" r="2.0" fill="#8D99AA" opacity="0.28"/>
+    <circle cx="247.2" cy="266.3" r="2.0" fill="#8D99AA" opacity="0.28"/>
+    <circle cx="222.3" cy="275.0" r="2.0" fill="#8D99AA" opacity="0.28"/>
+    <circle cx="196.0" cy="278.0" r="2.0" fill="#8D99AA" opacity="0.28"/>
+    <circle cx="169.7" cy="275.0" r="2.0" fill="#8D99AA" opacity="0.28"/>
+    <circle cx="144.8" cy="266.3" r="2.0" fill="#8D99AA" opacity="0.28"/>
+    <circle cx="122.4" cy="252.3" r="2.6" fill="#EF4444" opacity="0.9"/>
+    <circle cx="103.7" cy="233.6" r="2.0" fill="#8D99AA" opacity="0.28"/>
+    <circle cx="89.7" cy="211.2" r="2.0" fill="#8D99AA" opacity="0.28"/>
+    <circle cx="81.0" cy="186.3" r="2.0" fill="#8D99AA" opacity="0.28"/>
+    <circle cx="78.0" cy="160.0" r="2.0" fill="#8D99AA" opacity="0.28"/>
+    <circle cx="81.0" cy="133.7" r="2.0" fill="#8D99AA" opacity="0.28"/>
+    <circle cx="89.7" cy="108.8" r="2.0" fill="#8D99AA" opacity="0.28"/>
+    <circle cx="103.7" cy="86.4" r="2.6" fill="#8B5CF6" opacity="0.9"/>
+    <circle cx="122.4" cy="67.7" r="2.0" fill="#8D99AA" opacity="0.28"/>
+    <circle cx="144.8" cy="53.7" r="2.0" fill="#8D99AA" opacity="0.28"/>
+    <circle cx="169.7" cy="45.0" r="2.0" fill="#8D99AA" opacity="0.28"/>
+    <path d="M104.0,160.0 Q196.0,82.0 288.0,160.0" fill="none" stroke="#3B82F6" stroke-width="6.5" stroke-linecap="round"/>
+    <path d="M104.0,160.0 Q196.0,238.0 288.0,160.0" fill="none" stroke="#EF4444" stroke-width="6.5" stroke-linecap="round"/>
+    <circle cx="196.0" cy="160.0" r="27.0" fill="none" stroke="#8B5CF6" stroke-width="5.5"/>
+    <circle cx="196.0" cy="160.0" r="10.0" fill="#E6EDF3"/>
+    <circle cx="200.0" cy="156.0" r="3.0" fill="#0B0F15"/>
+  </g>
+  <text x="372" y="156" font-family="Inter, 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="88" font-weight="700" letter-spacing="-2" fill="#E6EDF3"><tspan fill="#6E7B8D">d3</tspan>argus</text>
+  <text x="376" y="206" font-family="Inter, 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="27" font-weight="400" fill="#8D99AA">Evidence-first security audits for your codebase.</text>
+  <circle cx="383.0" cy="257.0" r="4.5" fill="#3B82F6"/>
+  <text x="396.0" y="262.0" font-family="'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#8D99AA" textLength="62.0" lengthAdjust="spacingAndGlyphs">DETECT</text>
+  <line x1="472.0" y1="257.0" x2="504.0" y2="257.0" stroke="#8D99AA" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="2 4" stroke-linecap="round"/>
+  <circle cx="523.0" cy="257.0" r="4.5" fill="#EF4444"/>
+  <text x="536.0" y="262.0" font-family="'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#8D99AA" textLength="96.0" lengthAdjust="spacingAndGlyphs">CHALLENGE</text>
+  <line x1="646.0" y1="257.0" x2="678.0" y2="257.0" stroke="#8D99AA" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="2 4" stroke-linecap="round"/>
+  <circle cx="697.0" cy="257.0" r="4.5" fill="#8B5CF6"/>
+  <text x="710.0" y="262.0" font-family="'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#8D99AA" textLength="62.0" lengthAdjust="spacingAndGlyphs">VERIFY</text>
+  <line x1="786.0" y1="257.0" x2="818.0" y2="257.0" stroke="#8D99AA" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="2 4" stroke-linecap="round"/>
+  <circle cx="837.0" cy="257.0" r="4.5" fill="#10B981"/>
+  <text x="850.0" y="262.0" font-family="'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#8D99AA" textLength="62.0" lengthAdjust="spacingAndGlyphs">REPORT</text>
+  </g>
+  <rect x="0.5" y="0.5" width="1279" height="319" rx="19.5" fill="none" stroke="#1C2430"/>
+</svg>
