@@ -3,6 +3,7 @@
 | Document | Contents |
 | --- | --- |
 | [CLI reference](cli.md) | Commands, options and exit codes available today |
+| [Dashboard](dashboard.md) | The local app: pages, chat, models, where data goes, security model |
 | [Configuration](configuration.md) | Configuration files, keys and restrictions |
 | [Scanners and rules](scanners.md) | How each tool is run, history scanning, and the rule catalog |
 | [Scope and limitations](scope-and-limitations.md) | What a static, evidence-first auditor can and cannot tell you |

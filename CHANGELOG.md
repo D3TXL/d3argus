@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- `d3argus dashboard`: a local app on 127.0.0.1 to run audits with live progress, explore findings and their evidence, walk the attack surface, and chat about an audit.
+- Chat grounded in an audit's report, with citations that open the finding. Models from Ollama (local), Anthropic (official SDK) or OpenAI.
+- Model manager: list, download with progress and remove Ollama models; store Anthropic and OpenAI keys in the operating system's keychain.
+- A single egress client: fixed host per provider, HTTPS only, no redirects, environment proxies ignored, SDK machine-description headers stripped, pattern-based secret masking, a transfer preview the server enforces, and a local ledger of every request (sizes and hashes, never content).
+- Local server protections: per-launch token in the URL fragment, Host and Origin checks against DNS rebinding and CSRF, strict Content Security Policy, capped request bodies.
+- End-to-end tests in a real browser, including stored XSS and keyboard-only navigation.
 - Context engine: routes, guards and data access recovered by parsing Next.js (App Router, Pages API, server actions, middleware and proxy matchers), Express and FastAPI applications, with nothing imported or executed.
 - `d3argus routes`, and a `context/v1` section in every audit report.
 - Review checks for unauthenticated sensitive routes, webhooks without signature verification, and record lookups by id without an owner or tenant filter. They are always `needs_review` and never block on their own.

@@ -22,7 +22,7 @@
 <br>
 
 > [!IMPORTANT]
-> **d3argus is pre-alpha.** Deterministic audits work today: secrets (including git history), vulnerable dependencies, dangerous code patterns, configuration issues and a map of every route with its guards, with verified evidence and a release verdict. A local dashboard with chat and model management, and AI review, are being built phase by phase; see the [roadmap](ROADMAP.md).
+> **d3argus is pre-alpha.** Deterministic audits work today: secrets (including git history), vulnerable dependencies, dangerous code patterns, configuration issues and a map of every route with its guards, with verified evidence and a release verdict. So does a local dashboard to run audits, explore results and chat about them with a local or cloud model. AI review roles come next; see the [roadmap](ROADMAP.md).
 > [Design feedback](https://github.com/D3TXL/d3argus/issues/new?template=design_feedback.yml) is very welcome.
 
 ## What it is
@@ -100,6 +100,7 @@ $ d3argus doctor                                        # which scanners are ins
 $ d3argus scan ./my-app --dry-run                       # what would be covered; reads, never sends
 $ d3argus routes ./my-app --authorized                  # every route, its guards and data access
 $ d3argus scan ./my-app --authorized --update-advisories
+$ d3argus dashboard                                     # the same, in a local app with chat
 ```
 
 <p align="center">
@@ -112,6 +113,20 @@ $ d3argus scan ./my-app --authorized --update-advisories
 
 Both ran against a small sample app seeded with problems. The [context engine](docs/architecture/context.md) behind `routes` parses the code without running it, and its gaps (an admin route with no guard, a webhook without signature verification, a record loaded by id with no owner filter) become review items in the audit. Install [Gitleaks](https://github.com/gitleaks/gitleaks), [OSV-Scanner](https://github.com/google/osv-scanner), [Semgrep CE](https://github.com/semgrep/semgrep) or [Opengrep](https://github.com/opengrep/opengrep), and optionally [Trivy](https://github.com/aquasecurity/trivy); `d3argus doctor` tells you what it found. See [scanners and rules](docs/scanners.md), the [CLI reference](docs/cli.md) and [configuration](docs/configuration.md).
 
+## Dashboard
+
+`d3argus dashboard` opens a local app on 127.0.0.1: run audits with live progress, filter findings and read the exact code behind each one, walk the attack surface route by route, and ask questions about an audit. Answers come from a model you choose, local through [Ollama](https://ollama.com) (download and manage models from the app) or Anthropic and OpenAI with keys kept in your OS keychain. Before anything goes to a cloud provider, you see exactly what will be sent.
+
+<p align="center">
+  <img src="docs/assets/dashboard-overview.png" alt="The d3argus dashboard overview for a sample app: verdict Blocked, findings by severity, attack surface with 4 routes without a guard, the most severe findings and scanner timings" width="100%">
+</p>
+
+<p align="center">
+  <img src="docs/assets/dashboard-finding.png" alt="A finding opened in the dashboard: a record loaded by id without an owner filter, with the audited code, the missing control and how to fix it" width="100%">
+</p>
+
+The model has no tools: it reads a masked summary of the audit and cannot open files or run anything. See the [dashboard guide](docs/dashboard.md) for what leaves the machine and how the local server is protected.
+
 ## Planned interface
 
 > These commands describe the target design and arrive with the [roadmap](ROADMAP.md).
@@ -121,7 +136,6 @@ $ d3argus scan ./my-app --dry-run                  # files, destinations and est
 $ d3argus scan ./my-app --profile standard --budget-usd 5
 $ d3argus scan ./my-app --offline                  # scanners only, no network
 $ d3argus report <scan-id> --format sarif
-$ d3argus dashboard                                # local app: run audits, explore findings, chat, manage models
 ```
 
 v1 targets JavaScript and TypeScript, Node.js, Next.js, React, Python, FastAPI, Prisma, PostgreSQL migrations, Docker and GitHub Actions. The [support matrix](docs/support-matrix.md) explains what each entry will cover and what static analysis cannot see.
@@ -141,7 +155,7 @@ v1 targets JavaScript and TypeScript, Node.js, Next.js, React, Python, FastAPI, 
 | 1 | Secure foundation: config, schemas, workspace isolation, CLI | Done |
 | 2 | Deterministic scanning: secrets, dependencies, SAST, configuration | Done |
 | 3 | Context engine: routes, guards and data access | Done |
-| 4 | Security Command Center: dashboard, chat about audits, local and cloud models | **Next** |
+| 4 | Security Command Center: dashboard, chat about audits, local and cloud models | **In progress** |
 | 5–6 | AI review: Blue, Red and Purple teams | Planned |
 | 7 | Risk assessment and remediation | Planned |
 | 8–10 | Extended coverage, hardening and benchmark, release | Planned |
@@ -157,6 +171,7 @@ Each phase has explicit exit criteria. See the full [roadmap](ROADMAP.md).
 | [Configuration](docs/configuration.md) | Files, keys, glob rules, and why repository config is untrusted |
 | [Architecture overview](docs/architecture/overview.md) | Components, audit lifecycle, repository layout, technology choices |
 | [Context engine](docs/architecture/context.md) | Routes, guards and data access, review checks, measured accuracy and limits |
+| [Dashboard](docs/dashboard.md) | The local app, chat, models, what leaves the machine, security model |
 | [AI review](docs/architecture/ai-review.md) | Roles, providers, budgets, prompt-injection posture |
 | [Verification](docs/architecture/verification.md) | Evidence, adjudication, CVSS, release gate, benchmark |
 | [Privacy](docs/architecture/privacy.md) | What leaves the machine, redaction, offline mode per platform |

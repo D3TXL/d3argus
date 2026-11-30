@@ -19,6 +19,14 @@ d3argus needs to call several LLM providers, enforce a destination allowlist, re
 - Adapters must be kept current with provider API changes. Contract tests catch regressions; the surface is small.
 - Fewer transitive dependencies to audit.
 
+## Amendment (Phase 4)
+
+The Anthropic adapter uses Anthropic's official Python SDK, which accepts an injected HTTP client.
+d3argus constructs that client in the egress module, so the SDK's traffic passes the same
+destination check, and the base URL is passed explicitly so `ANTHROPIC_BASE_URL` cannot redirect it.
+The OpenAI and Ollama adapters stay thin HTTP adapters. The single-egress rule is now enforced by a
+test that fails when any module outside `providers/` imports an HTTP client.
+
 ## Alternatives considered
 
 - **Official SDKs:** reasonable, and may be reconsidered per provider if an API becomes hard to follow. They would need to be wired through the shared client and transport hooks to keep the single egress point.

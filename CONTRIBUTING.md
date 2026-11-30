@@ -37,6 +37,16 @@ If you change a schema in `src/d3argus/schemas/`, regenerate the exported JSON S
 Tests that need POSIX semantics (symlinks, FIFOs, permissions) are marked `posix_only` and skip
 on Windows; the CI matrix covers Linux, macOS and Windows.
 
+The dashboard interface is in `web/` and needs Node.js 24. Its build is committed under
+`src/d3argus/api/static/`, so rebuild it in the same commit as any change to `web/`:
+
+```console
+$ cd web && npm ci && npm run format && npm run build
+$ D3ARGUS_E2E=1 uv run pytest tests/e2e   # drives a real browser against a real server
+```
+
+See [developing the interface](docs/dashboard.md#developing-the-interface) for hot reload.
+
 ## Ground rules
 
 - **Evidence first.** A finding, rule or claim in the documentation needs something checkable behind it. No invented results, CVEs, versions or benchmark numbers.
@@ -59,6 +69,7 @@ Changes under these paths need a second review and must reference the relevant t
 | `src/d3argus/providers/` | The only code allowed to make network requests |
 | `src/d3argus/scanners/` | Runs third-party binaries on hostile input |
 | `src/d3argus/api/` | Local attack surface reachable from the browser |
+| `web/` | Renders untrusted text from audited code and from models |
 | `.github/workflows/` | Supply chain of the project itself |
 
 ## Architecture decisions

@@ -10,7 +10,7 @@ d3argus is built in phases. A phase closes only when its exit criteria are met, 
 | 1 | Secure foundation | Done |
 | 2 | Deterministic scanning | Done |
 | 3 | Context engine | Done |
-| 4 | Security Command Center: dashboard, chat and models | **Next** |
+| 4 | Security Command Center: dashboard, chat and models | **In progress** |
 | 5 | AI review: Blue | Planned |
 | 6 | AI review: Red and Purple | Planned |
 | 7 | Risk assessment and remediation | Planned |
@@ -18,7 +18,7 @@ d3argus is built in phases. A phase closes only when its exit criteria are met, 
 | 9 | Hardening and benchmark | Planned |
 | 10 | Public release | Planned |
 
-**Current focus:** Phase 4, the Security Command Center: a local app to run audits, explore findings, chat about results and manage models. Feedback on the [architecture](docs/architecture/overview.md), [threat model](docs/threat-model/auditor.md) and [ADRs](docs/adr/) is always welcome through a [design feedback issue](https://github.com/D3TXL/d3argus/issues/new?template=design_feedback.yml).
+**Current focus:** finishing Phase 4, the Security Command Center. The app, chat and model manager work and are tested; what remains is a check against real models. Feedback on the [architecture](docs/architecture/overview.md), [threat model](docs/threat-model/auditor.md) and [ADRs](docs/adr/) is always welcome through a [design feedback issue](https://github.com/D3TXL/d3argus/issues/new?template=design_feedback.yml).
 
 ---
 
@@ -100,22 +100,23 @@ Changed during the phase: incremental scope from `git diff` moved to Phase 8, to
 
 ## Phase 4: Security Command Center
 
-A local app, started with `d3argus dashboard`, built on the same engine as the CLI.
+A local app, started with `d3argus dashboard`, built on the same engine as the CLI ([guide](docs/dashboard.md)).
 
-- Run audits from the interface with live progress (Server-Sent Events); audit history
-- Findings explorer: filter by severity, status, category and file; evidence with the exact code that was audited
-- Attack-surface view built from the context engine: every route, its guards, its data access, its findings
-- Chat about an audit: answers grounded in that audit's report, citing finding ids and file locations; the model has no tools and cannot read files or run commands ([ADR-0003](docs/adr/0003-tool-less-review-roles.md))
-- Model manager: local models through [Ollama](https://ollama.com) (list, download with progress, remove); Anthropic and OpenAI keys stored in the operating system's keychain
-- The shared egress client: redaction at the last step before the network, a preview of what will be sent, and a local transfer ledger
-- Local server on `127.0.0.1` only, with a per-launch token, Host and Origin checks, a strict Content Security Policy and no third-party assets
+- [x] Run audits from the interface with live progress (Server-Sent Events); audit history
+- [x] Findings explorer: filter by severity, status and text; evidence with the exact code that was audited; fixes at two levels
+- [x] Attack-surface view built from the context engine: every route, its guards, its data access, its review items
+- [x] Chat about an audit: answers grounded in that audit's report, citing findings as [F1], [F2]…; the model has no tools ([ADR-0003](docs/adr/0003-tool-less-review-roles.md))
+- [x] Model manager: local models through [Ollama](https://ollama.com) (list, download with progress, remove); Anthropic and OpenAI keys in the operating system's keychain
+- [x] The shared egress client: masking at the last step before the network, a preview the server enforces, a local transfer ledger, a fixed host per provider ([ADR-0006, amended](docs/adr/0006-thin-provider-adapters.md))
+- [x] Local server on `127.0.0.1` only, with a per-launch token, Host and Origin checks, a strict Content Security Policy and no third-party assets
 
 **Exit criteria**
 
-- End-to-end tests drive the interface against real audits, including deterministic-only ones.
-- CSRF, DNS rebinding and stored XSS tests pass; untrusted text from audited code is never rendered as HTML.
-- No unredacted synthetic secret appears in captured egress across the fixture corpus.
-- Everything works with no model configured; every page is usable with the keyboard alone.
+- [x] End-to-end tests drive the built interface in a real browser against a real server and the real audit engine. The scanner and the chat model in that job are scripted, so it needs no external tools or keys.
+- [x] CSRF, DNS rebinding and stored XSS tests pass; untrusted text from audited code and from models is never rendered as HTML.
+- [x] No unredacted synthetic secret appears in captured egress: secrets in code evidence and in typed messages are masked before any provider sees them.
+- [x] Everything works with no model configured; the core flows are tested with the keyboard alone.
+- [ ] Chat verified by hand against a real local model and a real cloud provider (the adapters are contract-tested against recorded responses).
 
 ## Phase 5: AI review: Blue
 

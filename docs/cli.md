@@ -35,6 +35,17 @@ files are copied to a private snapshot, parsed, and the snapshot is deleted.
 | `--format text\|json` | Table (default) or the full `context/v1` document on stdout. |
 | `--config FILE` | Use this configuration file (its scope rules apply). |
 
+### `d3argus dashboard`
+
+Opens the local dashboard: audits, findings, attack surface, chat about an audit, and model
+management. It listens on 127.0.0.1 only and prints an address that contains this session's access
+token. See the [dashboard guide](dashboard.md).
+
+| Option | Description |
+| --- | --- |
+| `--port`, `-p` | Port on 127.0.0.1 (default: any free port). |
+| `--no-browser` | Print the address instead of opening it. |
+
 ### `d3argus status`, `findings ID`, `report ID`, `purge ID|--all`
 
 `status` lists recent audits. `findings` prints an audit's findings (`--format json`, `--all` to

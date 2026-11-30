@@ -1,6 +1,6 @@
 # Privacy and data handling
 
-> **Status: proposed.** Target design for v1.
+> **Status: partly implemented.** The [dashboard chat](../dashboard.md#chat) already goes through the egress client, masking, transfer preview and ledger described here. AI review roles use the same path from Phase 5; until then, the rest of this page is the target design.
 
 Local-first is not the same as offline. If you configure a remote LLM provider, parts of your code leave your machine. d3argus makes that explicit, minimal and auditable. It does not make it go away.
 
@@ -11,6 +11,8 @@ Local-first is not the same as offline. If you configure a remote LLM provider, 
 | Deterministic (no providers) | Never | Never | Only commands you run explicitly: advisory database updates, tool installs |
 | `--offline` | Never | Never | None attempted. See the enforcement limits below. |
 | With providers | Redacted context slices for the roles that run | Candidate findings sent to the reviewer role | Configured provider endpoints only |
+| Dashboard chat, local model | Masked code excerpts already in the audit's findings | The audit summary | Ollama on a loopback address only |
+| Dashboard chat, cloud model | Masked code excerpts already in the audit's findings | The audit summary, after you accept its preview | `api.anthropic.com` or `api.openai.com` only |
 
 There is no telemetry, no crash reporting and no update check unless you invoke one. Advisory databases are only downloaded when you pass `--update-advisories` (or enable `scanners.update_advisories`).
 
