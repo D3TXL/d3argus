@@ -315,6 +315,33 @@ def routes(
         render_routes(out, context, only_unguarded=unguarded)
 
 
+@app.command()
+def dashboard(
+    port: Annotated[
+        int, typer.Option("--port", "-p", min=0, max=65535, help="Port on 127.0.0.1 (0: any).")
+    ] = 0,
+    no_browser: Annotated[
+        bool, typer.Option("--no-browser", help="Print the address instead of opening it.")
+    ] = False,
+) -> None:
+    """Open the local dashboard: audits, findings, attack surface, chat and models."""
+    from d3argus.api.server import serve  # imported lazily: the CLI starts faster without it
+
+    dirs = resolve_app_dirs()
+    ensure_private_dir(dirs.data_dir)
+
+    def announce(url: str) -> None:
+        err.print(Text("d3argus dashboard", style="bold"))
+        err.print(Text("Open this address (it contains this session's access token):"))
+        err.print(Text(f"  {url}", style="cyan"))
+        err.print(Text("Listening on 127.0.0.1 only. Press Ctrl+C to stop.", style="dim"))
+
+    try:
+        serve(dirs, port=port, open_browser=not no_browser, announce=announce)
+    except OSError as exc:
+        raise ConfigError(f"could not listen on 127.0.0.1:{port}: {exc.strerror}") from None
+
+
 _VERDICT_EXIT = {
     Verdict.BLOCKED: ExitCode.BLOCKING_FINDINGS,
     Verdict.INSUFFICIENT_COVERAGE: ExitCode.INCOMPLETE,

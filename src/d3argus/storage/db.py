@@ -18,7 +18,7 @@ from d3argus.engine.lifecycle import AuditState, check_transition
 from d3argus.errors import ConfigError
 from d3argus.schemas.finding import Finding
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 _SCHEMA = """
 CREATE TABLE scans (
@@ -57,6 +57,28 @@ CREATE TABLE findings (
 CREATE INDEX findings_fingerprint ON findings(fingerprint);
 """
 
+_MIGRATIONS = {
+    2: """
+CREATE TABLE transfers (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    at           TEXT NOT NULL,
+    provider     TEXT NOT NULL,
+    model        TEXT NOT NULL,
+    destination  TEXT NOT NULL,
+    purpose      TEXT NOT NULL,
+    scan_id      TEXT,
+    bytes_sent   INTEGER NOT NULL,
+    redactions   INTEGER NOT NULL,
+    sha256       TEXT NOT NULL,
+    input_tokens INTEGER,
+    output_tokens INTEGER,
+    outcome      TEXT NOT NULL
+);
+CREATE INDEX transfers_at ON transfers(at);
+""",
+}
+"""Applied in order to bring an older database up to SCHEMA_VERSION."""
+
 
 def _now() -> str:
     return datetime.now(UTC).isoformat()
@@ -72,6 +94,24 @@ class ScanRecord:
     verdict: str | None
     commit_id: str | None
     finding_count: int
+
+
+@dataclass(frozen=True)
+class TransferRecord:
+    """One request that left the machine. Content is never stored, only its size and hash."""
+
+    at: datetime
+    provider: str
+    model: str
+    destination: str
+    purpose: str
+    scan_id: str | None
+    bytes_sent: int
+    redactions: int
+    sha256: str
+    input_tokens: int | None
+    output_tokens: int | None
+    outcome: str
 
 
 class Storage:
@@ -115,11 +155,60 @@ class Storage:
             raise ConfigError(
                 "the d3argus database was written by a newer version; upgrade d3argus to read it",
             )
+        # executescript() commits any open transaction first, so each script carries its own.
         if version == 0:
-            # executescript() commits any open transaction first, so the script carries its own.
+            self._db.executescript(f"BEGIN;\n{_SCHEMA}\nPRAGMA user_version = 1;\nCOMMIT;")
+            version = 1
+        for target in range(version + 1, SCHEMA_VERSION + 1):
             self._db.executescript(
-                f"BEGIN;\n{_SCHEMA}\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;",
+                f"BEGIN;\n{_MIGRATIONS[target]}\nPRAGMA user_version = {target};\nCOMMIT;",
             )
+
+    # -- transfers ----------------------------------------------------------------------------
+
+    def record_transfer(self, transfer: "TransferRecord") -> None:
+        with self._tx() as db:
+            db.execute(
+                "INSERT INTO transfers (at, provider, model, destination, purpose, scan_id, "
+                "bytes_sent, redactions, sha256, input_tokens, output_tokens, outcome) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    transfer.at.isoformat(),
+                    transfer.provider,
+                    transfer.model,
+                    transfer.destination,
+                    transfer.purpose,
+                    transfer.scan_id,
+                    transfer.bytes_sent,
+                    transfer.redactions,
+                    transfer.sha256,
+                    transfer.input_tokens,
+                    transfer.output_tokens,
+                    transfer.outcome,
+                ),
+            )
+
+    def transfers(self, limit: int = 100) -> list["TransferRecord"]:
+        rows = self._db.execute(
+            "SELECT * FROM transfers ORDER BY id DESC LIMIT ?", (limit,)
+        ).fetchall()
+        return [
+            TransferRecord(
+                at=datetime.fromisoformat(row["at"]),
+                provider=row["provider"],
+                model=row["model"],
+                destination=row["destination"],
+                purpose=row["purpose"],
+                scan_id=row["scan_id"],
+                bytes_sent=row["bytes_sent"],
+                redactions=row["redactions"],
+                sha256=row["sha256"],
+                input_tokens=row["input_tokens"],
+                output_tokens=row["output_tokens"],
+                outcome=row["outcome"],
+            )
+            for row in rows
+        ]
 
     # -- scans --------------------------------------------------------------------------------
 

@@ -7,6 +7,8 @@ import pytest
 # Sample applications parsed by the context engine; their own tests are not ours to run.
 collect_ignore_glob = ["fixtures/apps/*"]
 
+from tests.dashboard import memory_keyring  # noqa: E402, F401  (fixture shared by dashboard tests)
+
 
 @pytest.fixture(autouse=True)
 def isolated_home(
