@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from d3argus.context.model import ApplicationContext
 from d3argus.policy.release_gate import GateResult
 from d3argus.scanners.base import ToolRun
 from d3argus.schemas.finding import Finding, RepositoryRevision
@@ -53,6 +54,8 @@ class AuditReport(_Model):
     coverage_gaps: list[str]
     gate: GateResult
     changes: Changes
+    context: ApplicationContext | None = None
+    """Routes, guards and data access recovered from the code; None if the engine failed."""
     findings: list[Finding]
     limitations: list[str]
 

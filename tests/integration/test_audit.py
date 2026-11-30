@@ -61,7 +61,8 @@ def test_missing_scanner_is_a_gap_not_a_pass(repo: Path) -> None:
         adapters={"sast": FakeAdapter("sast")},
         locator=lambda adapter: None,
     )
-    assert report.tools[0].status is ToolStatus.MISSING
+    sast = next(run for run in report.tools if run.name == "sast")
+    assert sast.status is ToolStatus.MISSING
     assert report.gate.verdict is Verdict.INSUFFICIENT_COVERAGE
 
 
@@ -172,3 +173,44 @@ def test_real_sast_with_first_party_rules(repo: Path) -> None:
     assert finding.verification_status is VerificationStatus.CONFIRMED
     assert [f.fingerprint for f in first.findings] == [f.fingerprint for f in second.findings]
     assert json.loads(first.model_dump_json())["schema_version"] == "report/v1"
+
+
+def test_audit_includes_the_application_context(repo: Path) -> None:
+    write(repo, "package.json", '{"dependencies": {"express": "5.0.1"}}\n')
+    write(
+        repo,
+        "server.js",
+        'const express = require("express");\n'
+        "const app = express();\n"
+        'app.post("/webhooks/payments", (req, res) => res.end());\n'
+        'app.get("/health", (req, res) => res.end());\n',
+    )
+    report = audit(repo, FakeAdapter("sast"))
+    assert report.context is not None
+    assert {(r.method, r.path) for r in report.context.routes} == {
+        ("POST", "/webhooks/payments"),
+        ("GET", "/health"),
+    }
+    assert report.tools[0].name == "context"
+    assert report.tools[0].status is ToolStatus.OK
+    (finding,) = report.findings
+    assert finding.sources[0].tool == "d3argus-context"
+    assert finding.verification_status is VerificationStatus.NEEDS_REVIEW
+    assert report.gate.verdict is Verdict.REVIEW_REQUIRED
+    stored = json.loads(json.dumps(report.model_dump(mode="json")))
+    assert stored["context"]["schema_version"] == "context/v1"
+
+
+def test_context_engine_failure_does_not_stop_the_audit(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write(repo, "app.py", "print('ok')\n")
+
+    def explode(*_: object, **__: object) -> None:
+        raise RuntimeError("parser bug")
+
+    monkeypatch.setattr("d3argus.engine.audit.build_context", explode)
+    report = audit(repo, FakeAdapter("sast"))
+    assert report.context is None
+    assert report.tools[0].status is ToolStatus.FAILED
+    assert report.gate.verdict is Verdict.CONDITIONAL_PASS

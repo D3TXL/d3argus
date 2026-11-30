@@ -5,6 +5,7 @@ import os
 import platform
 import shutil
 import sys
+import tempfile
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
@@ -21,10 +22,12 @@ from d3argus.cli.render import (
     render_findings,
     render_manifest,
     render_report,
+    render_routes,
     render_scans,
 )
 from d3argus.config.loader import LoadedConfig, load_user_config
 from d3argus.config.template import USER_CONFIG_TEMPLATE
+from d3argus.context.builder import build_context
 from d3argus.engine.audit import AuditOptions, run_audit
 from d3argus.errors import ConfigError, D3argusError, ScopeError
 from d3argus.exitcodes import ExitCode
@@ -276,6 +279,40 @@ def scan(
             out.print(Text(f"\nManifest written to {safe_text(str(target))}"))
     if manifest.truncated:
         raise typer.Exit(ExitCode.INCOMPLETE)
+
+
+@app.command()
+def routes(
+    path: Annotated[Path, typer.Argument(help="Repository or directory to map.")],
+    unguarded: Annotated[
+        bool, typer.Option("--unguarded", help="Only show routes where no guard was found.")
+    ] = False,
+    authorized: Annotated[
+        bool,
+        typer.Option("--authorized", help="Confirm you are allowed to audit this code."),
+    ] = False,
+    config: ConfigOption = None,
+    output_format: Annotated[
+        OutputFormat, typer.Option("--format", "-f", help="Output format.")
+    ] = OutputFormat.TEXT,
+) -> None:
+    """Map routes, guards and data access. Nothing is executed and no scanner runs."""
+    dirs = resolve_app_dirs()
+    loaded = load_user_config(config, dirs)
+    root = validate_root(path)
+    _confirm_authorization(root, authorized)
+    ensure_private_dir(dirs.data_dir)
+    ensure_private_dir(dirs.data_dir / "scans")
+    snapshot = Path(tempfile.mkdtemp(prefix="routes-", dir=dirs.data_dir / "scans"))
+    try:
+        manifest = build_manifest(root, loaded.config.scope, copy_to=snapshot)
+        context = build_context(snapshot, manifest)
+    finally:
+        shutil.rmtree(snapshot, ignore_errors=True)
+    if output_format is OutputFormat.JSON:
+        sys.stdout.write(context.model_dump_json(indent=2) + "\n")
+    else:
+        render_routes(out, context, only_unguarded=unguarded)
 
 
 _VERDICT_EXIT = {

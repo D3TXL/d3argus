@@ -119,3 +119,28 @@ def test_report_is_never_written_into_the_repository(
 
 def test_purge_requires_a_target(capsys: pytest.CaptureFixture[str]) -> None:
     assert run(capsys, "purge")[0] == ExitCode.CONFIG_ERROR
+
+
+def test_routes_command(capsys: pytest.CaptureFixture[str], repo: Path) -> None:
+    write(repo, "package.json", '{"dependencies": {"express": "5.0.1"}}\n')
+    write(
+        repo,
+        "server.js",
+        'const app = require("express")();\nconst express = require("express");\n'
+        "const api = express();\n"
+        'api.delete("/admin/users/:id", (req, res) => res.end());\n'
+        'api.get("/me", requireAuth, (req, res) => res.end());\n',
+    )
+    code, out, _ = run(capsys, "routes", str(repo), "--authorized")
+    assert code == 0
+    assert "/admin/users/:id" in out
+    assert "none found" in out
+    assert "2 routes" in out
+
+    code, out, _ = run(capsys, "routes", str(repo), "--authorized", "--unguarded", "-f", "json")
+    data = json.loads(out)
+    assert data["schema_version"] == "context/v1"
+    assert len(data["routes"]) == 2  # JSON always carries every route
+
+    code, out, _ = run(capsys, "routes", str(repo), "--authorized", "--unguarded")
+    assert "/me" not in out.replace("/admin", "")

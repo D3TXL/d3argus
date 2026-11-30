@@ -35,6 +35,52 @@
       "title": "AbsenceEvidence",
       "type": "object"
     },
+    "ApplicationContext": {
+      "additionalProperties": false,
+      "properties": {
+        "files_parsed": {
+          "default": 0,
+          "title": "Files Parsed",
+          "type": "integer"
+        },
+        "frameworks": {
+          "items": {
+            "$ref": "#/$defs/DetectedFramework"
+          },
+          "title": "Frameworks",
+          "type": "array"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Notes",
+          "type": "array"
+        },
+        "parse_errors": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Parse Errors",
+          "type": "array"
+        },
+        "routes": {
+          "items": {
+            "$ref": "#/$defs/Route"
+          },
+          "title": "Routes",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "context/v1",
+          "default": "context/v1",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "title": "ApplicationContext",
+      "type": "object"
+    },
     "Category": {
       "enum": [
         "injection",
@@ -245,6 +291,53 @@
       "title": "CvssStatus",
       "type": "string"
     },
+    "DataAccess": {
+      "additionalProperties": false,
+      "properties": {
+        "filters": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Filters",
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "prisma",
+            "raw_sql",
+            "orm"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "operation": {
+          "title": "Operation",
+          "type": "string"
+        },
+        "ref": {
+          "$ref": "#/$defs/SourceRef"
+        }
+      },
+      "required": [
+        "kind",
+        "operation",
+        "ref"
+      ],
+      "title": "DataAccess",
+      "type": "object"
+    },
     "DependencyEvidence": {
       "additionalProperties": false,
       "properties": {
@@ -304,6 +397,25 @@
         "database_date"
       ],
       "title": "DependencyEvidence",
+      "type": "object"
+    },
+    "DetectedFramework": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence": {
+          "title": "Evidence",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "evidence"
+      ],
+      "title": "DetectedFramework",
       "type": "object"
     },
     "Effort": {
@@ -658,6 +770,41 @@
         "review_threshold"
       ],
       "title": "GateResult",
+      "type": "object"
+    },
+    "Guard": {
+      "additionalProperties": false,
+      "properties": {
+        "inferred": {
+          "default": false,
+          "title": "Inferred",
+          "type": "boolean"
+        },
+        "kind": {
+          "enum": [
+            "middleware",
+            "dependency",
+            "decorator",
+            "call",
+            "wrapper"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "ref": {
+          "$ref": "#/$defs/SourceRef"
+        }
+      },
+      "required": [
+        "kind",
+        "name",
+        "ref"
+      ],
+      "title": "Guard",
       "type": "object"
     },
     "Inventory": {
@@ -1042,6 +1189,84 @@
       "title": "RoleSource",
       "type": "object"
     },
+    "Route": {
+      "additionalProperties": false,
+      "properties": {
+        "data_access": {
+          "items": {
+            "$ref": "#/$defs/DataAccess"
+          },
+          "title": "Data Access",
+          "type": "array"
+        },
+        "framework": {
+          "enum": [
+            "nextjs-app",
+            "nextjs-pages",
+            "nextjs-action",
+            "express",
+            "fastapi"
+          ],
+          "title": "Framework",
+          "type": "string"
+        },
+        "guards": {
+          "items": {
+            "$ref": "#/$defs/Guard"
+          },
+          "title": "Guards",
+          "type": "array"
+        },
+        "handler": {
+          "$ref": "#/$defs/SourceRef"
+        },
+        "method": {
+          "title": "Method",
+          "type": "string"
+        },
+        "ownership_check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "signature_check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        }
+      },
+      "required": [
+        "framework",
+        "method",
+        "path",
+        "handler"
+      ],
+      "title": "Route",
+      "type": "object"
+    },
     "ScannerResultEvidence": {
       "additionalProperties": false,
       "properties": {
@@ -1150,6 +1375,38 @@
         "at"
       ],
       "title": "Sighting",
+      "type": "object"
+    },
+    "SourceRef": {
+      "additionalProperties": false,
+      "properties": {
+        "line": {
+          "minimum": 1,
+          "title": "Line",
+          "type": "integer"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "symbol": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Symbol"
+        }
+      },
+      "required": [
+        "path",
+        "line"
+      ],
+      "title": "SourceRef",
       "type": "object"
     },
     "ToolRun": {
@@ -1346,6 +1603,17 @@
   "properties": {
     "changes": {
       "$ref": "#/$defs/Changes"
+    },
+    "context": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ApplicationContext"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "coverage_gaps": {
       "items": {

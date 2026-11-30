@@ -6,6 +6,7 @@ the user asked to keep snapshots.
 """
 
 import shutil
+import time
 from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -16,6 +17,9 @@ from uuid import UUID, uuid4
 from d3argus import __version__
 from d3argus.appdirs import AppDirs, ensure_private_dir
 from d3argus.config.models import UserConfig
+from d3argus.context.builder import build_context
+from d3argus.context.checks import context_findings
+from d3argus.context.model import ApplicationContext
 from d3argus.engine.lifecycle import AuditState
 from d3argus.policy.release_gate import evaluate
 from d3argus.redaction.secrets import Redactor, SecretFingerprinter
@@ -60,7 +64,10 @@ _LANGUAGES = {
 
 LIMITATIONS = [
     "Static analysis only: nothing was executed and no running service was contacted.",
-    "Findings come from deterministic scanners; AI review is not part of this audit profile.",
+    "Findings come from deterministic scanners and the context engine; AI review is not part of "
+    "this audit profile.",
+    "Context findings are hypotheses based on a control that was not found; each needs a human "
+    "review before it is treated as a vulnerability.",
     "Dependency findings mean an affected version is present, not that the vulnerable code is "
     "reachable.",
     "Configuration in the repository may differ from what is deployed.",
@@ -138,18 +145,7 @@ def run_audit(
         inventory = _inventory(manifest)
         progress("inventory", ", ".join(inventory.languages) or "no recognized languages")
 
-        storage.transition(sid, AuditState.CONTEXT_BUILDING, "skipped: not in this profile")
-
-        storage.transition(sid, AuditState.STATIC_ANALYSIS)
-        scan_history = (
-            config.scanners.scan_history if options.scan_history is None else options.scan_history
-        )
-        history = (
-            sanitized_clone(root, workdir / "history.git", timeout=config.scanners.timeout_seconds)
-            if scan_history
-            else None
-        )
-        history_note = history.note if history else "history scanning disabled"
+        storage.transition(sid, AuditState.CONTEXT_BUILDING)
         ctx = ScanContext(
             scan_id=scan_id,
             tree=snapshot,
@@ -162,11 +158,25 @@ def run_audit(
             advisory_cache=dirs.cache_dir / "advisories",
             update_advisories=options.update_advisories or config.scanners.update_advisories,
             now=started,
-            history_clone=history.path if history else None,
         )
+        context, context_run, context_raw = _build_context(ctx, progress)
+
+        storage.transition(sid, AuditState.STATIC_ANALYSIS)
+        scan_history = (
+            config.scanners.scan_history if options.scan_history is None else options.scan_history
+        )
+        history = (
+            sanitized_clone(root, workdir / "history.git", timeout=config.scanners.timeout_seconds)
+            if scan_history
+            else None
+        )
+        history_note = history.note if history else "history scanning disabled"
+        ctx.history_clone = history.path if history else None
         tool_runs, raw = _run_scanners(
             ctx, config, adapters or ADAPTERS, locator or locate, progress
         )
+        tool_runs = [context_run, *tool_runs]
+        raw = [*context_raw, *raw]
 
         storage.transition(sid, AuditState.VERIFICATION)
         files = {f.path for f in manifest.files}
@@ -216,6 +226,7 @@ def run_audit(
             coverage_gaps=gaps,
             gate=gate,
             changes=changes,
+            context=context,
             findings=findings,
             limitations=LIMITATIONS,
         )
@@ -243,6 +254,49 @@ def run_audit(
         shutil.rmtree(workdir / "git-work", ignore_errors=True)
         if not config.retention.keep_snapshots:
             shutil.rmtree(snapshot, ignore_errors=True)
+
+
+def _build_context(
+    ctx: ScanContext, progress: Progress
+) -> tuple[ApplicationContext | None, ToolRun, list[Finding]]:
+    started = time.monotonic()
+    try:
+        context = build_context(ctx.tree, ctx.manifest)
+        findings = context_findings(context, ctx)
+    except Exception as exc:  # noqa: BLE001 - a parser bug must not stop the scanners
+        progress("context", "failed")
+        return (
+            None,
+            ToolRun(
+                name="context",
+                required=False,
+                status=ToolStatus.FAILED,
+                version=__version__,
+                duration_ms=int((time.monotonic() - started) * 1000),
+                detail=f"context engine error: {type(exc).__name__}",
+            ),
+            [],
+        )
+    frameworks = ", ".join(f.name for f in context.frameworks) or "no supported framework"
+    unguarded = sum(1 for r in context.routes if not r.guarded and "public-by-design" not in r.tags)
+    progress(
+        "context", f"{frameworks}; {len(context.routes)} route(s), {unguarded} without a guard"
+    )
+    return (
+        context,
+        ToolRun(
+            name="context",
+            required=False,
+            status=ToolStatus.OK,
+            version=__version__,
+            duration_ms=int((time.monotonic() - started) * 1000),
+            findings=len(findings),
+            notes=[f"{len(context.parse_errors)} file(s) parsed with errors"]
+            if context.parse_errors
+            else [],
+        ),
+        findings,
+    )
 
 
 def _run_scanners(

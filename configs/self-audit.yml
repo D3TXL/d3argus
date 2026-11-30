@@ -2,7 +2,8 @@
 version: 1
 scope:
   exclude:
-    - "tests/rules/**"   # intentionally vulnerable samples that test the SAST rules
+    - "tests/rules/**"          # intentionally vulnerable samples that test the SAST rules
+    - "tests/fixtures/apps/**"  # sample apps with known gaps that test the context engine
 scanners:
   enabled: [gitleaks, osv-scanner, sast, trivy]
   required: [gitleaks, osv-scanner, sast, trivy]

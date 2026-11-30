@@ -17,6 +17,7 @@ from d3argus.workspace.manifest import (
 )
 
 if TYPE_CHECKING:
+    from d3argus.context.model import ApplicationContext, Route
     from d3argus.reporting.model import AuditReport
     from d3argus.schemas.finding import Finding
     from d3argus.storage.db import ScanRecord
@@ -236,6 +237,8 @@ def render_report(console: Console, report: "AuditReport") -> None:
         tools.append(f" {label}", style=style)
     console.print(_field("Scanners", tools))
     console.print(_field("History", safe_text(report.history_note)))
+    if report.context is not None:
+        console.print(_field("Routes", _surface(report.context)))
 
     active = report.active_findings
     console.print()
@@ -271,6 +274,92 @@ def render_report(console: Console, report: "AuditReport") -> None:
     console.print(line)
     console.print(
         Text(f"Audit {report.scan_id}  ·  d3argus findings {str(report.scan_id)[:8]}", style="dim")
+    )
+
+
+def _surface(context: "ApplicationContext") -> Text:
+    public = sum(1 for r in context.routes if not r.guarded and "public-by-design" in r.tags)
+    unguarded = sum(1 for r in context.routes if not r.guarded) - public
+    line = Text(_plural(len(context.routes), "route"))
+    if context.routes:
+        line.append(" · ")
+        line.append(f"{unguarded:,} without a guard", style="yellow" if unguarded else "green")
+        if public:
+            line.append(f" · {public:,} public by design")
+    frameworks = ", ".join(safe_text(f.name) for f in context.frameworks)
+    if frameworks:
+        line.append(f" · {frameworks}", style="dim")
+    return line
+
+
+_METHOD_STYLE = {"GET": "cyan", "DELETE": "red", "ANY": "magenta"}
+
+
+def _route_label(route: "Route") -> Text:
+    if route.framework == "nextjs-action":
+        label = Text("action ", style="dim")
+        label.append(safe_text(route.handler.symbol or route.path))
+    else:
+        label = Text(safe_text(route.path))
+    interesting = [t for t in route.tags if t in ("admin", "payments", "webhook", "destructive")]
+    if interesting:
+        label.append("  " + " ".join(interesting), style="dim")
+    return label
+
+
+def _guard_text(route: "Route") -> Text:
+    if "webhook" in route.tags and not route.guards:
+        if route.signature_check is not None:
+            return Text("signature check", style="green")
+        return Text("no signature check", style="yellow")
+    if not route.guards:
+        public = "public-by-design" in route.tags
+        return Text("public" if public else "none found", style="dim" if public else "yellow")
+    names = [safe_text(g.name.rsplit("/", 1)[-1]) for g in route.guards[:2]]
+    more = len(route.guards) - len(names)
+    return Text(", ".join(names) + (f" +{more}" if more else ""), style="green")
+
+
+def _access_text(route: "Route") -> Text:
+    if not route.data_access:
+        return Text("-", style="dim")
+    first = route.data_access[0]
+    label = f"{first.model}.{first.operation}" if first.model else first.operation
+    if first.kind == "raw_sql":
+        label = f"raw SQL ({first.operation})"
+    more = len(route.data_access) - 1
+    return Text(safe_text(label) + (f" +{more}" if more else ""))
+
+
+def render_routes(console: Console, context: "ApplicationContext", *, only_unguarded: bool) -> None:
+    routes = [r for r in context.routes if not (only_unguarded and r.guarded)]
+    if not context.frameworks:
+        console.print(Text("No supported web framework was detected.", style="yellow"))
+    if routes:
+        table = Table(box=box.SIMPLE_HEAD, show_edge=False, pad_edge=False, header_style="bold")
+        table.add_column("Method")
+        table.add_column("Route", overflow="fold", ratio=4)
+        table.add_column("Guard", overflow="fold", ratio=2)
+        table.add_column("Data access", overflow="fold", ratio=2)
+        table.add_column("Handler", overflow="fold", ratio=3)
+        for route in routes:
+            table.add_row(
+                Text(route.method, style=_METHOD_STYLE.get(route.method, "bold")),
+                _route_label(route),
+                _guard_text(route),
+                _access_text(route),
+                Text(f"{safe_text(route.handler.path)}:{route.handler.line}", style="dim"),
+            )
+        console.print(table)
+    console.print(_surface(context))
+    for error in context.parse_errors[:5]:
+        console.print(Text(safe_text(error), style="yellow"))
+    console.print(
+        Text(
+            "Found by parsing: a guard was found, not proven correct; "
+            '"none found" may hide a check the parser did not follow.',
+            style="dim",
+        ),
     )
 
 
