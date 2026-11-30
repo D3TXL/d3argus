@@ -66,6 +66,7 @@ class _Walk[H]:
     omitted: int = 0
     total_bytes: int = 0
     truncated: bool = False
+    copy_to: Path | None = None
 
     # -- recording ----------------------------------------------------------------------------
 
@@ -191,7 +192,19 @@ class _Walk[H]:
             if links > 1 and not self.scope.allow_hardlinks:
                 self.exclude(rel, ExclusionReason.HARDLINK, f"{links} links")
                 return
-            result = self._hash(fd)
+            try:
+                sink = self._open_copy(rel)
+            except FileExistsError:  # e.g. names differing only in case on the snapshot volume
+                self.exclude(rel, ExclusionReason.UNREADABLE, "name collides in the snapshot")
+                return
+            try:
+                result = self._hash(fd, sink)
+            except OSError:
+                self._discard_copy(rel)
+                raise
+            finally:
+                if sink is not None:
+                    os.close(sink)
         except OSError as exc:
             self.exclude(rel, ExclusionReason.UNREADABLE, exc.strerror)
             return
@@ -199,10 +212,12 @@ class _Walk[H]:
             os.close(fd)
 
         if result is None:
+            self._discard_copy(rel)
             self.exclude(rel, ExclusionReason.TOO_LARGE, "grew while being read")
             return
         digest, size, binary = result
         if binary:
+            self._discard_copy(rel)
             self.exclude(rel, ExclusionReason.BINARY, f"{size} bytes")
             return
         self.files.append(FileEntry(path=rel, size=size, sha256=digest, manifest=protected))
@@ -229,7 +244,19 @@ class _Walk[H]:
             return False
         return True
 
-    def _hash(self, fd: int) -> tuple[str, int, bool] | None:
+    def _open_copy(self, rel: str) -> int | None:
+        if self.copy_to is None:
+            return None
+        dest = self.copy_to.joinpath(*rel.split("/"))
+        dest.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+        return os.open(dest, flags | getattr(os, "O_BINARY", 0), 0o600)
+
+    def _discard_copy(self, rel: str) -> None:
+        if self.copy_to is not None:
+            self.copy_to.joinpath(*rel.split("/")).unlink(missing_ok=True)
+
+    def _hash(self, fd: int, sink: int | None = None) -> tuple[str, int, bool] | None:
         limit = self.scope.max_file_size_bytes
         hasher = hashlib.sha256()
         size = 0
@@ -244,6 +271,8 @@ class _Walk[H]:
             if size > limit:
                 return None
             hasher.update(chunk)
+            if sink is not None:
+                os.write(sink, chunk)
         return hasher.hexdigest(), size, binary
 
     def _link_detail(self, handle: H, name: str, rel: str) -> str:
@@ -286,15 +315,23 @@ def _load_repo_config[H](
     return status, (excludes if applied else [])
 
 
-def build_manifest(root: Path, scope: ScopeConfig) -> SnapshotManifest:
-    """Walk ``root`` (already validated) and return its manifest."""
+def build_manifest(
+    root: Path, scope: ScopeConfig, *, copy_to: Path | None = None
+) -> SnapshotManifest:
+    """Walk ``root`` (already validated) and return its manifest.
+
+    With ``copy_to``, every included file is also written there, from the same read that produced
+    its hash, so the snapshot is byte-for-byte what the manifest describes.
+    """
     backend = default_backend()
     if isinstance(backend, PosixBackend):
-        return _build(backend, root, scope)
-    return _build(backend, root, scope)
+        return _build(backend, root, scope, copy_to)
+    return _build(backend, root, scope, copy_to)
 
 
-def _build[H](backend: Backend[H], root: Path, scope: ScopeConfig) -> SnapshotManifest:
+def _build[H](
+    backend: Backend[H], root: Path, scope: ScopeConfig, copy_to: Path | None = None
+) -> SnapshotManifest:
     try:
         handle = backend.open_root(root)
     except OSError as exc:
@@ -307,6 +344,7 @@ def _build[H](backend: Backend[H], root: Path, scope: ScopeConfig) -> SnapshotMa
             scope=scope,
             user_globs=GlobSet(list(scope.exclude)),
             repo_globs=GlobSet(repo_excludes),
+            copy_to=copy_to,
         )
         try:
             walk.walk_dir(handle, "", 0, manifests_only=False)
