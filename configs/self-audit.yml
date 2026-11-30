@@ -4,6 +4,15 @@ scope:
   exclude:
     - "tests/rules/**"          # intentionally vulnerable samples that test the SAST rules
     - "tests/fixtures/apps/**"  # sample apps with known gaps that test the context engine
+    - "src/d3argus/api/static/**"  # the built dashboard bundle; its sources in web/src are audited
+policy:
+  accepted:
+    - rule: private-key
+      path: tests/security/test_dashboard_boundary.py
+      reason: >-
+        Synthetic private key used to test egress masking. An early commit (646241a) wrote it as
+        one literal; the file now assembles it at runtime. Never a real key.
+      expires: 2027-06-30
 scanners:
   enabled: [gitleaks, osv-scanner, sast, trivy]
   required: [gitleaks, osv-scanner, sast, trivy]
