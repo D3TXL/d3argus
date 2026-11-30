@@ -7,5 +7,7 @@
 
 # Test fixtures are intentionally vulnerable sample code; keep them out of language stats.
 tests/fixtures/** linguist-vendored
+# The dashboard build is generated from web/ and committed so installs need no Node.js.
+src/d3argus/api/static/** linguist-generated -diff
 tests/rules/** linguist-vendored
 benchmarks/corpus/** linguist-vendored
