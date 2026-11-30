@@ -5,6 +5,29 @@
 
 ## Commands
 
+### `d3argus scan PATH`
+
+Runs a deterministic audit: snapshot, inventory, scanners, evidence validation, release gate,
+report. Requires the same authorization confirmation as a dry run.
+
+| Option | Description |
+| --- | --- |
+| `--authorized` | Confirms you are allowed to audit this code. |
+| `--update-advisories` | Download the latest OSV advisory databases first. The only network access d3argus makes, and only when asked. |
+| `--history` / `--no-history` | Scan git history for secrets from a sanitized clone (default: on). |
+| `--format text\|json` | Summary table (default) or the full `report/v1` JSON on stdout. |
+| `--report-out FILE` | Also write the JSON report. Refused inside the audited directory. |
+| `--config FILE` | Use this configuration file. |
+
+The exit code follows the verdict: `1` for BLOCKED, `3` for INSUFFICIENT COVERAGE, `0` for REVIEW
+REQUIRED and CONDITIONAL PASS.
+
+### `d3argus status`, `findings ID`, `report ID`, `purge ID|--all`
+
+`status` lists recent audits. `findings` prints an audit's findings (`--format json`, `--all` to
+include rejected ones). `report` exports the full JSON report. `purge` deletes stored audits.
+Audit ids can be shortened to any unique prefix of at least six characters.
+
 ### `d3argus scan PATH --dry-run`
 
 Walks the directory, applies scope rules and limits, hashes every included file, and prints what
@@ -12,7 +35,7 @@ an audit would cover. **Nothing is copied, stored or sent.**
 
 | Option | Description |
 | --- | --- |
-| `--dry-run` | Required in this version. Analysis stages arrive in later releases. |
+| `--dry-run` | Only build the manifest. |
 | `--authorized` | Confirms you are allowed to audit this code. Without it, d3argus asks interactively, and refuses in non-interactive runs. |
 | `--config FILE`, `-c` | Use this configuration file instead of the user default. |
 | `--format text\|json`, `-f` | Human-readable summary (default) or the full manifest as JSON on stdout. |
@@ -43,9 +66,9 @@ Stable, so CI pipelines can depend on them.
 | Code | Meaning |
 | :---: | --- |
 | `0` | Success. For audits: completed with nothing at or above the blocking threshold. |
-| `1` | Audit completed with blocking findings. *(Used once analysis ships.)* |
+| `1` | Audit completed with blocking findings (verdict BLOCKED). |
 | `2` | Invalid arguments, configuration or scope, or authorization not confirmed. Nothing was analyzed. |
-| `3` | Incomplete: the run finished, but limits were reached or stages were skipped. |
+| `3` | Incomplete: limits were reached, or a required scanner was missing or failed (verdict INSUFFICIENT COVERAGE). |
 | `4` | Unexpected internal error. |
 | `130` | Interrupted by the user. |
 

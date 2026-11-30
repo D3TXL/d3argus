@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Deterministic audits with `d3argus scan`: snapshot, inventory, scanners, evidence validation, release gate and a `report/v1` JSON report.
+- Adapters for Gitleaks, OSV-Scanner, Opengrep/Semgrep CE and Trivy, run in an isolated subprocess runner.
+- Secret scanning of git history from a sanitized clone that cannot execute repository-controlled git configuration.
+- Sixteen first-party SAST rules for Python, JavaScript/TypeScript, Prisma and GitHub Actions, with tests.
+- Release verdicts (BLOCKED, INSUFFICIENT COVERAGE, REVIEW REQUIRED, CONDITIONAL PASS) mapped to exit codes.
+- Cross-audit tracking: new, recurring and resolved findings with stable fingerprints.
+- `d3argus status`, `findings`, `report` and `purge`.
+- Local SQLite storage (ADR-0009); snapshots deleted after each audit by default.
+
 - `d3argus scan --dry-run`: an isolated, read-only manifest of what an audit would cover, with content hashes, every exclusion and its reason, coverage gaps, and the checked-out revision.
 - `d3argus doctor`, `d3argus init` and `d3argus version`, with documented exit codes.
 - Strict configuration loading: a safe YAML subset and schemas that reject unknown keys and type coercion.

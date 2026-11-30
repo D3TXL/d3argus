@@ -32,7 +32,13 @@ CI only).
 
 ## External tools
 
-`d3argus doctor` reports whether git, Gitleaks, OSV-Scanner, Trivy, Opengrep and Semgrep are
-installed and runs their version command. This version does not otherwise invoke them. When
-scanner adapters land, each tool's license and the license of its rules and data will be listed
-here, as described in [ADR-0007](docs/adr/0007-sast-engine-and-rule-licensing.md).
+d3argus invokes these tools as separate programs when you have installed them. It does not bundle,
+download or redistribute them.
+
+| Tool | License | Rules and data used by d3argus |
+| --- | --- | --- |
+| git | GPL-2.0 | Used only to clone the audited repository for history scanning |
+| Gitleaks | MIT | Its built-in rules (MIT) |
+| OSV-Scanner | Apache-2.0 | The OSV database, downloaded by the user with `--update-advisories`; each advisory source has its own license (for example GitHub Advisory Database: CC-BY-4.0) |
+| Opengrep / Semgrep CE | LGPL-2.1 | Only d3argus's own rules in `src/d3argus/rules` (MIT); no registry rules ([ADR-0007](docs/adr/0007-sast-engine-and-rule-licensing.md)) |
+| Trivy | Apache-2.0 | Checks embedded in the installed Trivy binary |

@@ -112,7 +112,11 @@ the table above is design, not yet implemented.
 | T-02 swap between inspection and open | descriptor-relative opens with `O_NOFOLLOW` and identity checks | `test_file_swapped_for_symlink_after_inspection_is_not_read`, `test_directory_swapped_for_symlink_is_not_traversed`, path-backend variants |
 | T-03 hard links | `walker.py` (checked on `lstat` and on the open descriptor) | `test_hardlink_to_file_outside_root_is_skipped` |
 | T-04 path traversal | `relpath.py`, schema path types | `tests/unit/test_relpath.py` (property-based) |
-| T-05 git configuration | revision read from `.git` files, git never executed in the working copy | `tests/unit/test_gitmeta.py` |
+| T-05 git configuration | revision read from `.git` files; history scanned from a sanitized bare clone with system/global config disabled; git < 2.45.1 refused | `tests/unit/test_gitmeta.py`, `tests/security/test_history_clone.py` (booby-trapped repository) |
+| T-06 scanner exploitation (partial) | `scanners/runner.py`: minimal environment, private `HOME`, timeouts, output caps, POSIX resource limits. Container mode not implemented yet. | `tests/unit/test_runner.py` |
+| T-07 argument injection | argument vectors only; snapshot paths passed as single arguments | `test_arguments_are_never_interpreted_by_a_shell` |
+| T-09 secrets at rest | gitleaks report read from stdout; secrets masked in all stored text and fingerprinted with a keyed HMAC | `test_real_secret_is_detected_and_never_stored_in_plaintext` (scans every file in the data directory) |
+| T-18 silent coverage loss | every tool run has a status; failed or missing required scanners force INSUFFICIENT COVERAGE | `tests/integration/test_audit.py` |
 | T-08 resource exhaustion | file, size, depth and recording limits; FIFOs never opened | `tests/unit/test_walker_scope.py`, `test_fifo_is_never_opened` |
 | T-12 terminal escapes | `text.py`, Rich markup disabled | `tests/unit/test_text.py` (property-based), `test_untrusted_names_cannot_inject_terminal_sequences` |
 | T-15 local permissions | `appdirs.py`, `cli/app.py` (`0700` directories, `0600` files) | `test_init_creates_private_configuration` |

@@ -8,8 +8,8 @@ d3argus is built in phases. A phase closes only when its exit criteria are met, 
 | :---: | --- | --- |
 | 0 | Architecture and threat model | Done |
 | 1 | Secure foundation | Done |
-| 2 | Deterministic scanning | **Next** |
-| 3 | Context engine | Planned |
+| 2 | Deterministic scanning | Done |
+| 3 | Context engine | **Next** |
 | 4 | AI review: Blue | Planned |
 | 5 | AI review: Red and Purple | Planned |
 | 6 | Risk assessment and remediation | Planned |
@@ -18,7 +18,7 @@ d3argus is built in phases. A phase closes only when its exit criteria are met, 
 | 9 | Hardening and benchmark | Planned |
 | 10 | Public release | Planned |
 
-**Current focus:** Phase 2, deterministic scanning. Feedback on the [architecture](docs/architecture/overview.md), [threat model](docs/threat-model/auditor.md) and [ADRs](docs/adr/) is always welcome through a [design feedback issue](https://github.com/D3TXL/d3argus/issues/new?template=design_feedback.yml).
+**Current focus:** Phase 3, the context engine. Feedback on the [architecture](docs/architecture/overview.md), [threat model](docs/threat-model/auditor.md) and [ADRs](docs/adr/) is always welcome through a [design feedback issue](https://github.com/D3TXL/d3argus/issues/new?template=design_feedback.yml).
 
 ---
 
@@ -60,15 +60,24 @@ Changed during the phase: SQLite storage moved to Phase 2, where the first persi
 
 ## Phase 2: Deterministic scanning
 
-Audit engine: persisted state machine, SQLite storage, snapshot copies with retention and purge. Sandboxed tool runner (argument vectors only, minimal environment, timeouts, output caps). Adapters for Gitleaks, OSV-Scanner, the SAST engine chosen in [ADR-0007](docs/adr/0007-sast-engine-and-rule-licensing.md), and Trivy configuration scanning. History scanning on a sanitized clone. Normalization into findings, secret masking at rest, JSON report.
+- [x] Audit engine with a persisted lifecycle state machine and SQLite storage ([ADR-0009](docs/adr/0009-standard-library-sqlite.md))
+- [x] Snapshot copy written from the same read that hashes each file; deleted after the audit by default
+- [x] Isolated tool runner: argument vectors, minimal environment, private `HOME`, timeouts, output caps, POSIX resource limits
+- [x] Adapters for Gitleaks, OSV-Scanner, Opengrep/Semgrep CE and Trivy, with every reported path re-validated
+- [x] Git history scanned from a sanitized clone; git versions with known local-clone vulnerabilities refused
+- [x] Sixteen first-party SAST rules with positive and negative tests ([catalog](docs/scanners.md#rule-catalog))
+- [x] Secrets masked in all stored text and tracked with a keyed HMAC
+- [x] Evidence validation, deduplication, cross-audit tracking and the deterministic release gate
+- [x] `scan`, `status`, `findings`, `report`, `purge`; JSON report (`report/v1`) with exported schema
+- [x] CI job with real scanners (pinned, checksum-verified), rule tests, and d3argus auditing itself
 
 **Exit criteria**
 
-- A full audit of the fixture applications works with no model configured.
-- Every scanner failure or timeout appears in coverage and is never reported as clean.
-- Synthetic secrets in fixtures are detected and never stored unmasked.
-- A booby-trapped `.git/config` fixture executes nothing ([T-05](docs/threat-model/auditor.md#threats)).
-- Two consecutive runs on the same snapshot produce identical fingerprints.
+- [x] A full audit of the fixture applications works with no model configured.
+- [x] Every scanner failure or timeout appears in coverage and is never reported as clean.
+- [x] Synthetic secrets in fixtures are detected and never stored unmasked (every file in the data directory is checked).
+- [x] A booby-trapped `.git/config` fixture executes nothing ([T-05](docs/threat-model/auditor.md#threats)).
+- [x] Two consecutive runs on the same snapshot produce identical fingerprints.
 
 ## Phase 3: Context engine
 

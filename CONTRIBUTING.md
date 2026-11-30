@@ -26,6 +26,11 @@ $ uv run mypy
 $ uv run pytest --cov
 ```
 
+SAST rules live in `src/d3argus/rules/` and need positive (`# ruleid:`) and negative (`# ok:`)
+cases in the matching file under `tests/rules/`. Run them with
+`semgrep scan --test --metrics off --config src/d3argus/rules tests/rules`. Rules must be precise
+enough that a match is worth a developer's time; mark anything noisier as `precision: medium`.
+
 If you change a schema in `src/d3argus/schemas/`, regenerate the exported JSON Schema with
 `uv run python -m d3argus.schemas.export`; a test fails when the two drift apart.
 

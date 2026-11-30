@@ -22,7 +22,7 @@
 <br>
 
 > [!IMPORTANT]
-> **d3argus is pre-alpha.** The secure foundation is in place: strict configuration, the finding schema, and an isolated, read-only view of the repository (`scan --dry-run`). Analysis stages are being built phase by phase; see the [roadmap](ROADMAP.md).
+> **d3argus is pre-alpha.** Deterministic audits work today: secrets (including git history), vulnerable dependencies, dangerous code patterns and configuration issues, with verified evidence and a release verdict. AI review and the dashboard are being built phase by phase; see the [roadmap](ROADMAP.md).
 > [Design feedback](https://github.com/D3TXL/d3argus/issues/new?template=design_feedback.yml) is very welcome.
 
 ## What it is
@@ -96,11 +96,16 @@ Requires Python 3.12 or later and [uv](https://docs.astral.sh/uv/).
 
 ```console
 $ uv tool install git+https://github.com/D3TXL/d3argus
-$ d3argus doctor
-$ d3argus scan ./my-app --dry-run
+$ d3argus doctor                                        # which scanners are installed
+$ d3argus scan ./my-app --dry-run                       # what would be covered; reads, never sends
+$ d3argus scan ./my-app --authorized --update-advisories
 ```
 
-The dry run shows exactly which files an audit would cover, which ones it would skip and why, the commit they came from, and a content hash of the whole set. It never reads outside the directory, never follows symbolic links, never runs git in your working copy, and sends nothing anywhere. See the [CLI reference](docs/cli.md) and [configuration](docs/configuration.md).
+<p align="center">
+  <img src="docs/assets/audit-demo.svg" alt="d3argus auditing a sample app: 15 findings across secrets, dependencies, code and configuration, verdict BLOCKED" width="100%">
+</p>
+
+The audit above ran against a small sample app seeded with problems. Install [Gitleaks](https://github.com/gitleaks/gitleaks), [OSV-Scanner](https://github.com/google/osv-scanner), [Semgrep CE](https://github.com/semgrep/semgrep) or [Opengrep](https://github.com/opengrep/opengrep), and optionally [Trivy](https://github.com/aquasecurity/trivy); `d3argus doctor` tells you what it found. See [scanners and rules](docs/scanners.md), the [CLI reference](docs/cli.md) and [configuration](docs/configuration.md).
 
 ## Planned interface
 
@@ -129,7 +134,8 @@ v1 targets JavaScript and TypeScript, Node.js, Next.js, React, Python, FastAPI, 
 | :---: | --- | --- |
 | 0 | Architecture and threat model | Done |
 | 1 | Secure foundation: config, schemas, workspace isolation, CLI | Done |
-| 2–3 | Deterministic scanning, context engine | Next |
+| 2 | Deterministic scanning: secrets, dependencies, SAST, configuration | Done |
+| 3 | Context engine: routes, auth and data-flow graph | Next |
 | 4–5 | AI review: Blue, Red and Purple teams | Planned |
 | 6–7 | Remediation, release gate, Security Command Center | Planned |
 | 8–10 | Extended coverage, hardening and benchmark, release | Planned |
@@ -141,6 +147,7 @@ Each phase has explicit exit criteria. See the full [roadmap](ROADMAP.md).
 | Document | Contents |
 | --- | --- |
 | [CLI reference](docs/cli.md) | Commands, options and exit codes available today |
+| [Scanners and rules](docs/scanners.md) | How each tool is run, history scanning, rule catalog |
 | [Configuration](docs/configuration.md) | Files, keys, glob rules, and why repository config is untrusted |
 | [Architecture overview](docs/architecture/overview.md) | Components, audit lifecycle, repository layout, technology choices |
 | [AI review](docs/architecture/ai-review.md) | Roles, providers, budgets, prompt-injection posture |

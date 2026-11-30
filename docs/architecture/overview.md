@@ -88,7 +88,7 @@ flowchart TB
 | **Verification** | Deterministic evidence checks, independent review, deduplication, adjudication rules. | Accept a finding on model agreement alone. |
 | **Remediation** | Fix guidance in two depths, suggested diffs, task export for coding agents, re-verification after fixes. | Apply changes to the repository. |
 | **Reporting** | Markdown, HTML, JSON and SARIF rendered from stored data. | Emit untrusted content as executable markup. |
-| **Storage** | SQLite through SQLAlchemy, user-only file permissions; migrations once the schema first changes. Introduced in Phase 2 with the first persisted data. | Store detected secrets in plaintext. |
+| **Storage** | SQLite through the standard library ([ADR-0009](../adr/0009-standard-library-sqlite.md)), user-only file permissions, versioned schema. | Store detected secrets in plaintext. |
 
 The CLI and the local API are thin. Both call the same engine functions, so anything the dashboard can do is scriptable and testable without a browser.
 
@@ -153,11 +153,11 @@ d3argus/
 │   ├── redaction/      # secret and personal data masking
 │   ├── remediation/    # fix guidance, suggested diffs, agent task export
 │   ├── reporting/      # Markdown, HTML, JSON, SARIF
+│   ├── rules/          # SAST rules written for this project (MIT), shipped in the wheel
 │   ├── storage/        # database models and migrations
 │   ├── schemas/        # versioned public schemas: findings, config, events
 │   └── testing/        # test doubles such as the scripted fake provider
 ├── web/                # dashboard; built assets ship inside the Python wheel
-├── rules/              # SAST rules written for this project (MIT)
 ├── tests/
 │   ├── unit/
 │   ├── integration/
@@ -172,7 +172,7 @@ A few choices here are deliberate:
 
 - **`roles/`, not `agents/`.** In v1 these are bounded review functions without tools. The package name should not suggest capabilities they do not have.
 - **No `security/` catch-all.** Workspace isolation, redaction and policy change for different reasons and get reviewed by different tests, so they are separate packages. Changes under `policy/`, `workspace/`, `redaction/` and `providers/` require security review (see [CONTRIBUTING](../../CONTRIBUTING.md)).
-- **`rules/` is first-party.** Shipping our own SAST rules avoids redistributing third-party rule sets with restrictive licenses ([ADR-0007](../adr/0007-sast-engine-and-rule-licensing.md)).
+- **`rules/` is first-party** and lives inside the package so installed copies always have them. Shipping our own SAST rules avoids redistributing third-party rule sets with restrictive licenses ([ADR-0007](../adr/0007-sast-engine-and-rule-licensing.md)).
 - **The dashboard is built at release time** and served from the wheel, so users never need Node.js.
 
 ## Technology choices
@@ -183,7 +183,7 @@ A few choices here are deliberate:
 | CLI | Typer, Rich | Predictable argument parsing, readable output. Untrusted strings are printed with markup disabled and control characters escaped. |
 | Local API | FastAPI, Uvicorn | Async, Pydantic-native, Server-Sent Events through streaming responses. |
 | Schemas | Pydantic v2 | One source of truth for findings, config and events; JSON Schema export for external consumers. |
-| Storage | SQLite, SQLAlchemy 2, Alembic | Zero operations, one file per user, WAL mode. PostgreSQL is never required. |
+| Storage | SQLite via the standard library | Zero operations, one file per user, WAL mode, no ORM to audit ([ADR-0009](../adr/0009-standard-library-sqlite.md)). PostgreSQL is never required. |
 | HTTP | httpx | One client for every outbound request, so the egress guard is a single choke point ([ADR-0006](../adr/0006-thin-provider-adapters.md)). |
 | Parsing | stdlib `ast`, tree-sitter | AST-based extraction of routes, middleware and calls for Python and JS/TS. Regex only for things that are genuinely lexical, like secret patterns. |
 | Config | YAML via a safe loader into Pydantic models with unknown keys rejected | No tags, no code, no commands in configuration. |

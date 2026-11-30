@@ -28,6 +28,20 @@ scope:
   max_depth: 64
   allow_hardlinks: false
   trust_repository_config: false
+
+scanners:
+  enabled: [gitleaks, osv-scanner, sast, trivy]
+  required: [gitleaks, osv-scanner, sast]   # missing or failing => INSUFFICIENT COVERAGE
+  timeout_seconds: 600
+  scan_history: true                        # secrets in git history, from a sanitized clone
+  update_advisories: false                  # allow downloading advisory databases (network)
+
+policy:
+  block_threshold: high     # confirmed findings at or above => BLOCKED
+  review_threshold: high    # unconfirmed findings at or above => REVIEW REQUIRED
+
+retention:
+  keep_snapshots: false     # the snapshot can contain the same secrets as your repository
 ```
 
 ### Glob patterns

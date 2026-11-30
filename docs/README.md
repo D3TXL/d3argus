@@ -4,6 +4,7 @@
 | --- | --- |
 | [CLI reference](cli.md) | Commands, options and exit codes available today |
 | [Configuration](configuration.md) | Configuration files, keys and restrictions |
+| [Scanners and rules](scanners.md) | How each tool is run, history scanning, and the rule catalog |
 | [Scope and limitations](scope-and-limitations.md) | What a static, evidence-first auditor can and cannot tell you |
 | [Support matrix](support-matrix.md) | Planned stacks and control families, with their static limits |
 | [Architecture overview](architecture/overview.md) | Components, audit lifecycle, repository layout, technology choices |
@@ -23,5 +24,6 @@
 | [0004](adr/0004-evidence-gated-adjudication.md) | Evidence-gated adjudication and a release gate in code | Accepted |
 | [0005](adr/0005-immutable-audit-snapshot.md) | Audit an immutable snapshot, not the live working tree | Accepted |
 | [0006](adr/0006-thin-provider-adapters.md) | Thin HTTP provider adapters and a single egress point | Accepted |
-| [0007](adr/0007-sast-engine-and-rule-licensing.md) | SAST engine and rule licensing | Proposed (decided in Phase 2) |
+| [0007](adr/0007-sast-engine-and-rule-licensing.md) | SAST engine and rule licensing | Accepted |
 | [0008](adr/0008-repository-configuration-is-untrusted.md) | Configuration inside an audited repository is untrusted | Accepted |
+| [0009](adr/0009-standard-library-sqlite.md) | SQLite through the standard library | Accepted |

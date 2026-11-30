@@ -12,7 +12,7 @@ Local-first is not the same as offline. If you configure a remote LLM provider, 
 | `--offline` | Never | Never | None attempted. See the enforcement limits below. |
 | With providers | Redacted context slices for the roles that run | Candidate findings sent to the reviewer role | Configured provider endpoints only |
 
-There is no telemetry, no crash reporting and no update check unless you invoke one.
+There is no telemetry, no crash reporting and no update check unless you invoke one. Advisory databases are only downloaded when you pass `--update-advisories` (or enable `scanners.update_advisories`).
 
 ## Data classes
 
@@ -47,7 +47,7 @@ egress:
 
 **Destination allowlist.** Allowed destinations come only from user configuration. Configuration files inside the audited repository can narrow what is sent; they can never add a destination. There is no automatic failover to an unapproved provider.
 
-**Retention.** Snapshots and raw scanner output are deleted after a configurable period. Any audit can be purged immediately along with its snapshot, cache entries and ledger.
+**Retention.** The snapshot copy of your files, the history clone and raw scanner output are deleted at the end of every audit by default; set `retention.keep_snapshots` to keep snapshots. Findings and reports stay in the local database until you run `d3argus purge`.
 
 ## Offline enforcement, per platform
 
