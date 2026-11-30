@@ -77,6 +77,9 @@ in the [Phase 9 benchmark](../../ROADMAP.md#phase-9-hardening-and-benchmark).
   mistaken for one.
 - **Middleware matchers are approximated.** `path-to-regexp` patterns and regex matchers are
   converted to regular expressions; `has`/`missing` conditions are ignored.
+- **App factories are not followed yet.** Routes registered inside a function, such as
+  `def create_app(): app = FastAPI(); @app.get(...)`, are not found; only module-level apps and
+  routers are. d3argus's own dashboard API is built this way, so its self-audit maps no routes.
 - **Dynamic routing is invisible.** Routes registered in loops, from configuration, or with paths
   built at runtime are missed.
 - **Not covered yet:** Express `router.route(...)` chains, Koa, Hono, NestJS, Flask, Django and

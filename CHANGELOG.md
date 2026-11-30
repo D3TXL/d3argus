@@ -12,6 +12,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - A single egress client: fixed host per provider, HTTPS only, no redirects, environment proxies ignored, SDK machine-description headers stripped, pattern-based secret masking, a transfer preview the server enforces, and a local ledger of every request (sizes and hashes, never content).
 - Local server protections: per-launch token in the URL fragment, Host and Origin checks against DNS rebinding and CSRF, strict Content Security Policy, capped request bodies.
 - End-to-end tests in a real browser, including stored XSS and keyboard-only navigation.
+- Accepted risks: `policy.accepted` in user configuration marks reviewed findings by scanner rule and path, with a reason and an expiry. They stay in the report as `accepted_risk` and no longer drive the verdict. In-repository configuration cannot accept risks.
 - Context engine: routes, guards and data access recovered by parsing Next.js (App Router, Pages API, server actions, middleware and proxy matchers), Express and FastAPI applications, with nothing imported or executed.
 - `d3argus routes`, and a `context/v1` section in every audit report.
 - Review checks for unauthenticated sensitive routes, webhooks without signature verification, and record lookups by id without an owner or tenant filter. They are always `needs_review` and never block on their own.
@@ -19,6 +20,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- The chat context named the audited repository by its full path on Windows; it now uses only the folder name on every platform.
+- Ollama silently dropped the start of long prompts (the audit) beyond its small default context; the context window is now sized to each request.
 - The subprocess environment test compared JSON-escaped Windows paths as raw bytes.
 
 ### Earlier in this release

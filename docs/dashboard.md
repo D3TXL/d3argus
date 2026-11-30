@@ -21,6 +21,10 @@ The interface ships inside the Python package. Installing d3argus never needs No
 
 ## Pages
 
+<p align="center">
+  <img src="assets/dashboard-finding.png" alt="A finding opened in the dashboard: a record loaded by id without an owner filter, with the audited code, the missing control and how to fix it" width="100%">
+</p>
+
 | Page | What it shows |
 | --- | --- |
 | **Overview** | The verdict and its reasons, findings by severity (confirmed and not), the attack surface in numbers, the most severe findings, and each scanner's result and timing. |

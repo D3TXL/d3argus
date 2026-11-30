@@ -122,7 +122,7 @@ Both ran against a small sample app seeded with problems. The [context engine](d
 </p>
 
 <p align="center">
-  <img src="docs/assets/dashboard-finding.png" alt="A finding opened in the dashboard: a record loaded by id without an owner filter, with the audited code, the missing control and how to fix it" width="100%">
+  <img src="docs/assets/dashboard-chat.png" alt="The dashboard chat answering what to fix first, with a local llama3.2:3b model through Ollama: it cites finding F2, a GitHub Actions script injection, and explains the fix. The answer stays on the computer." width="100%">
 </p>
 
 The model has no tools: it reads a masked summary of the audit and cannot open files or run anything. See the [dashboard guide](docs/dashboard.md) for what leaves the machine and how the local server is protected.

@@ -116,7 +116,8 @@ A local app, started with `d3argus dashboard`, built on the same engine as the C
 - [x] CSRF, DNS rebinding and stored XSS tests pass; untrusted text from audited code and from models is never rendered as HTML.
 - [x] No unredacted synthetic secret appears in captured egress: secrets in code evidence and in typed messages are masked before any provider sees them.
 - [x] Everything works with no model configured; the core flows are tested with the keyboard alone.
-- [ ] Chat verified by hand against a real local model and a real cloud provider (the adapters are contract-tested against recorded responses).
+- [x] Chat verified by hand against a real local model: llama3.2:3b through Ollama 0.40.19 answered a question about the sample audit in about 6 seconds, citing the right finding. Downloading the model from the Models page was verified the same way.
+- [ ] Chat verified by hand against a cloud provider (the Anthropic and OpenAI adapters are contract-tested against recorded responses).
 
 ## Phase 5: AI review: Blue
 
@@ -148,7 +149,7 @@ CISO summary, remediation guidance at two levels, suggested diffs (never applied
 
 ## Phase 8: Extended coverage
 
-Remaining roles, Gemini and OpenAI-compatible endpoints, SARIF, CycloneDX SBOM, CI integration, incremental analysis from `git diff`, configurable policies, more frameworks for the context engine. Prioritized by benchmark results.
+Remaining roles, Gemini and OpenAI-compatible endpoints, SARIF, CycloneDX SBOM, CI integration, incremental analysis from `git diff`, configurable policies, more frameworks and patterns for the context engine (app factories, Express `router.route()` chains, Flask, NestJS). Prioritized by benchmark results.
 
 **Exit:** SARIF validates against the schema and uploads to GitHub code scanning; each new role shows a measured benefit or is left out.
 
