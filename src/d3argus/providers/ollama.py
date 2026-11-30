@@ -13,7 +13,13 @@ from typing import Any
 
 import httpx2
 
-from d3argus.providers.chat import ChatEvent, ChatRequest, ModelEntry, ProviderName
+from d3argus.providers.chat import (
+    ChatEvent,
+    ChatRequest,
+    ModelEntry,
+    ProviderName,
+    context_tokens,
+)
 from d3argus.providers.egress import http_client, ollama_base_url
 
 MODEL_NAME = re.compile(
@@ -36,10 +42,8 @@ class OllamaUnavailableError(Exception):
 
 
 def context_window(request: ChatRequest) -> int:
-    """Tokens to ask Ollama for: the prompt (about 3.5 characters per token) plus the answer."""
-    characters = len(request.system) + sum(len(m.content) for m in request.messages)
-    needed = int(characters / 3.5) + request.max_output_tokens + 512
-    return max(4096, min(65536, 1 << (needed - 1).bit_length()))
+    """Tokens to ask Ollama for (``num_ctx``)."""
+    return context_tokens(request)
 
 
 def valid_model_name(name: str) -> bool:
@@ -149,8 +153,7 @@ class Ollama:
             "stream": True,
             "options": {
                 "num_predict": request.max_output_tokens,
-                # Ollama's default context is a few thousand tokens and silently drops the start
-                # of the prompt beyond it, which is where the audit is. Size it to the request.
+                # Sized to the request: see context_tokens.
                 "num_ctx": context_window(request),
             },
         }

@@ -137,6 +137,8 @@ def _ok_transport() -> httpx2.MockTransport:
         ("ollama", "http://10.0.0.5:11434/api/tags"),
         ("ollama", "https://127.0.0.1:11434/api/tags"),
         ("ollama", "http://example.com/api/tags"),
+        ("lmstudio", "http://192.168.1.20:1234/v1/models"),
+        ("lmstudio", "http://lmstudio.example.com:1234/v1/models"),
     ],
 )
 def test_egress_only_reaches_the_providers_own_host(provider: str, url: str) -> None:
@@ -151,6 +153,7 @@ def test_egress_only_reaches_the_providers_own_host(provider: str, url: str) -> 
         ("openai", "https://api.openai.com/v1/models"),
         ("ollama", "http://127.0.0.1:11434/api/tags"),
         ("ollama", "http://localhost:11434/api/tags"),
+        ("lmstudio", "http://127.0.0.1:1234/api/v1/models"),
     ],
 )
 def test_egress_allows_the_providers_own_host(provider: str, url: str) -> None:
@@ -170,6 +173,27 @@ def test_egress_allows_the_providers_own_host(provider: str, url: str) -> None:
 )
 def test_ollama_is_only_reached_on_loopback(env: str | None, expected: str) -> None:
     assert ollama_base_url(env) == expected
+
+
+@pytest.mark.parametrize(
+    ("env", "expected"),
+    [
+        (None, "http://127.0.0.1:1234"),
+        ("http://127.0.0.1:1300", "http://127.0.0.1:1300"),
+        ("http://10.0.0.8:1234", "http://127.0.0.1:1234"),
+        ("http://127.0.0.1:notaport", "http://127.0.0.1:1234"),
+    ],
+)
+def test_lmstudio_is_only_reached_on_loopback(
+    env: str | None, expected: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from d3argus.providers.lmstudio import LMStudio
+
+    if env is None:
+        monkeypatch.delenv("D3ARGUS_LMSTUDIO_URL", raising=False)
+    else:
+        monkeypatch.setenv("D3ARGUS_LMSTUDIO_URL", env)
+    assert LMStudio(find=lambda: None).base_url == expected
 
 
 SYNTHETIC = {

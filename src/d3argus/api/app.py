@@ -22,12 +22,13 @@ from d3argus.api.security import LocalOnly
 from d3argus.appdirs import AppDirs, ensure_private_dir
 from d3argus.chat.brief import build_brief, system_prompt
 from d3argus.config.loader import load_user_config
-from d3argus.engine.audit import AuditOptions, run_audit
+from d3argus.engine.audit import AuditOptions, Progress, run_audit
 from d3argus.errors import D3argusError
 from d3argus.process import run_probe
 from d3argus.providers.chat import ChatEvent, ChatMessage, ChatProvider, ChatRequest, ProviderName
 from d3argus.providers.egress import Egress, PreparedChat
 from d3argus.providers.keys import CloudProvider, KeyStore
+from d3argus.providers.lmstudio import LMStudio, LMStudioUnavailableError, valid_model_key
 from d3argus.providers.ollama import Ollama, OllamaUnavailableError, valid_model_name
 from d3argus.scanners.registry import ADAPTERS, locate
 from d3argus.storage.db import Storage
@@ -55,6 +56,10 @@ class PullRequest(_Body):
     model: str = Field(min_length=1, max_length=200)
 
 
+class ModelRef(_Body):
+    model: str = Field(min_length=1, max_length=200)
+
+
 class ChatTarget(_Body):
     scan_id: str = Field(min_length=6, max_length=64)
     provider: ProviderName
@@ -76,6 +81,7 @@ class Settings:
     keys: KeyStore = field(default_factory=KeyStore)
     provider_factory: ProviderFactory | None = None
     ollama_factory: Callable[[], Ollama] = Ollama
+    lmstudio_factory: Callable[[], LMStudio] = LMStudio
     runner: Runner | None = None
 
 
@@ -108,7 +114,7 @@ def create_app(settings: Settings) -> Any:
         return Storage.open(database)
 
     def default_runner(options: AuditOptions) -> Runner:
-        def run(root: Path, progress: Callable[[str, str], None]) -> Any:
+        def run(root: Path, progress: Progress) -> Any:
             loaded = load_user_config(None, settings.dirs)
             return run_audit(root, loaded.config, settings.dirs, options=options, progress=progress)
 
@@ -119,6 +125,8 @@ def create_app(settings: Settings) -> Any:
             return settings.provider_factory(name)
         if name == "ollama":
             return settings.ollama_factory()
+        if name == "lmstudio":
+            return settings.lmstudio_factory()
         key = settings.keys.get(name)
         if not key:
             raise HTTPException(400, f"No API key for {name}. Add one in Models.")
@@ -279,6 +287,15 @@ def create_app(settings: Settings) -> Any:
                     version = None
         finally:
             await ollama.aclose()
+        studio = settings.lmstudio_factory()
+        try:
+            studio_running = await studio.running()
+            try:
+                studio_models = [m.model_dump() for m in await studio.models()]
+            except LMStudioUnavailableError:
+                studio_models = []
+        finally:
+            await studio.aclose()
         providers: dict[str, Any] = {}
         for name in ("anthropic", "openai"):
             status = settings.keys.status(name)
@@ -290,6 +307,11 @@ def create_app(settings: Settings) -> Any:
         return {
             "keychain": settings.keys.backend(),
             "ollama": {"running": version is not None, "version": version, "models": local},
+            "lmstudio": {
+                "installed": studio.installed,
+                "running": studio_running,
+                "models": studio_models,
+            },
             "providers": providers,
         }
 
@@ -298,7 +320,7 @@ def create_app(settings: Settings) -> Any:
         chat = provider(name)
         try:
             return [m.model_dump() for m in await chat.models()]
-        except OllamaUnavailableError as exc:
+        except (OllamaUnavailableError, LMStudioUnavailableError) as exc:
             raise HTTPException(503, str(exc)) from None
         except HTTPException:
             raise
@@ -337,6 +359,33 @@ def create_app(settings: Settings) -> Any:
             raise HTTPException(404, "Ollama has no model with that name.")
         return {"deleted": True}
 
+    @app.post("/api/models/lmstudio/server")
+    async def start_lmstudio() -> dict[str, bool]:
+        studio = settings.lmstudio_factory()
+        try:
+            if not studio.installed:
+                raise HTTPException(404, "LM Studio is not installed on this computer.")
+            if not await studio.running() and not await studio.start_server():
+                raise HTTPException(502, "LM Studio's server did not start. Open LM Studio once.")
+        finally:
+            await studio.aclose()
+        return {"running": True}
+
+    @app.post("/api/models/lmstudio/unload")
+    async def unload_lmstudio(body: ModelRef) -> dict[str, bool]:
+        if not valid_model_key(body.model):
+            raise HTTPException(400, "That is not a valid LM Studio model key.")
+        studio = settings.lmstudio_factory()
+        try:
+            found = await studio.unload(body.model)
+        except LMStudioUnavailableError as exc:
+            raise HTTPException(503, str(exc)) from None
+        finally:
+            await studio.aclose()
+        if not found:
+            raise HTTPException(404, "LM Studio has no model with that key.")
+        return {"unloaded": True}
+
     @app.put("/api/keys/{name}")
     def set_key(name: CloudProvider, body: KeyRequest) -> dict[str, Any]:
         try:
@@ -363,11 +412,12 @@ def create_app(settings: Settings) -> Any:
         request = ChatRequest(
             model=target.model, system=system_prompt(brief), messages=tuple(messages)
         )
-        destination = (
-            "this computer (Ollama)"
-            if target.provider == "ollama"
-            else {"anthropic": "api.anthropic.com", "openai": "api.openai.com"}[target.provider]
-        )
+        destination = {
+            "ollama": "this computer (Ollama)",
+            "lmstudio": "this computer (LM Studio)",
+            "anthropic": "api.anthropic.com",
+            "openai": "api.openai.com",
+        }[target.provider]
         return egress.prepare(target.provider, destination, request), brief
 
     @app.post("/api/chat/preview")
@@ -406,7 +456,7 @@ def create_app(settings: Settings) -> Any:
             final: ChatEvent | None = None
             try:
                 async for event in chat_provider.stream(prepared.request):
-                    if event.type != "text":
+                    if event.type in ("done", "error", "refusal"):
                         final = event
                     yield _sse(event.type, event.model_dump())
             finally:

@@ -3,7 +3,8 @@
 Every request to a model provider is built here: text is scrubbed of anything that looks like a
 credential, the destination is checked against a fixed allowlist on every HTTP request, and each
 transfer is written to a local ledger (size, hash and outcome, never content). Local providers
-(Ollama on a loopback address) go through the same client but never leave the machine.
+(Ollama and LM Studio on a loopback address) go through the same client but never leave the
+machine.
 """
 
 import hashlib
@@ -16,7 +17,7 @@ from urllib.parse import urlsplit
 
 import httpx2
 
-from d3argus.providers.chat import ChatMessage, ChatRequest, ProviderName
+from d3argus.providers.chat import LOCAL_PROVIDERS, ChatMessage, ChatRequest, ProviderName
 from d3argus.redaction.patterns import Scrubber
 from d3argus.storage.db import Storage, TransferRecord
 
@@ -67,11 +68,11 @@ def _guard(
 def http_client(
     provider: ProviderName, transport: "httpx2.AsyncBaseTransport | None" = None
 ) -> "httpx2.AsyncClient":
-    """An HTTP client that can only reach the given provider's host (loopback for Ollama).
+    """An HTTP client that can only reach the given provider's host (loopback for local ones).
 
     ``transport`` exists for tests; the destination check runs before any transport sees the
     request."""
-    return _guard(CLOUD_HOSTS.get(provider) if provider != "ollama" else None, transport)
+    return _guard(None if provider in LOCAL_PROVIDERS else CLOUD_HOSTS[provider], transport)
 
 
 @dataclass(frozen=True)
@@ -87,7 +88,7 @@ class PreparedChat:
 
     @property
     def leaves_machine(self) -> bool:
-        return self.provider != "ollama"
+        return self.provider not in LOCAL_PROVIDERS
 
 
 class Egress:
@@ -152,16 +153,25 @@ class Egress:
             storage.close()
 
 
-def ollama_base_url(env_value: str | None) -> str:
-    """Ollama's address. Only loopback addresses are accepted: d3argus never reaches a LAN host."""
-    default = "http://127.0.0.1:11434"
+def loopback_url(env_value: str | None, default_port: int) -> str:
+    """A local runtime's address. Only loopback addresses are accepted: d3argus never reaches a
+    LAN host, whatever the environment says."""
+    default = f"http://127.0.0.1:{default_port}"
     if not env_value:
         return default
     value = env_value if "://" in env_value else f"http://{env_value}"
-    parts = urlsplit(value)
+    try:
+        parts = urlsplit(value)
+        port = parts.port or default_port
+    except ValueError:
+        return default
     host = parts.hostname or ""
     if parts.scheme != "http" or not is_loopback(host):
         return default
-    port = parts.port or 11434
     host = f"[{host}]" if ":" in host else host
     return f"http://{host}:{port}"
+
+
+def ollama_base_url(env_value: str | None) -> str:
+    """Ollama's address, from ``OLLAMA_HOST`` when that is a loopback address."""
+    return loopback_url(env_value, 11434)

@@ -10,9 +10,10 @@ import pytest
 
 from d3argus.providers.anthropic import AnthropicChat
 from d3argus.providers.chat import ChatEvent, ChatMessage, ChatRequest
+from d3argus.providers.lmstudio import LMStudio, LMStudioUnavailableError
 from d3argus.providers.ollama import Ollama
 from d3argus.providers.openai import OpenAIChat
-from tests.dashboard import fake_ollama_transport
+from tests.dashboard import FakeLms, FakeStudio, fake_ollama_transport, studio_off
 
 REQUEST = ChatRequest(
     model="claude-opus-5-5",
@@ -224,3 +225,97 @@ def test_ollama_chat_streams_locally() -> None:
     assert "".join(e.text for e in events if e.type == "text") == "Local answer."
     assert events[-1].type == "done"
     assert events[-1].output_tokens == 2
+
+
+QWEN = "qwen3-30b-a3b-instruct-2507-mlx"
+STUDIO = "http://127.0.0.1:1234"
+
+
+def _studio(fake: FakeStudio, lms: FakeLms | None = None) -> LMStudio:
+    return LMStudio(STUDIO, fake.transport(), cli="/opt/lms", runner=lms or FakeLms())
+
+
+def _models(studio: LMStudio) -> Any:
+    async def go() -> Any:
+        try:
+            return await studio.models()
+        finally:
+            await studio.aclose()
+
+    return asyncio.run(go())
+
+
+def test_lmstudio_lists_downloaded_language_models_with_their_state() -> None:
+    models = _models(_studio(FakeStudio(loaded={QWEN: 8192})))
+    assert [(m.id, m.name, m.details, m.loaded) for m in models] == [
+        (QWEN, "Qwen3 30B A3B Instruct 2507", "30B · 4bit", True)
+    ]  # the embedding model is not offered for chat
+
+
+def test_lmstudio_lists_models_from_its_tool_when_the_server_is_off() -> None:
+    lms = FakeLms()
+    models = _models(LMStudio(STUDIO, studio_off(), cli="/opt/lms", runner=lms))
+    assert [(m.id, m.loaded) for m in models] == [(QWEN, None)]
+    assert lms.calls == [["/opt/lms", "ls", "--json", "--llm"]]
+
+
+def test_lmstudio_not_installed_and_not_running_is_unavailable() -> None:
+    studio = LMStudio(STUDIO, studio_off(), find=lambda: None)
+    assert not studio.installed
+    with pytest.raises(LMStudioUnavailableError, match="not installed"):
+        _models(studio)
+
+
+def test_lmstudio_loads_the_model_with_room_for_the_audit() -> None:
+    fake = FakeStudio()
+    request = REQUEST.model_copy(update={"model": QWEN, "system": "x" * 40_000})
+    events = run(_studio(fake).stream(request))
+    assert events[0].type == "status"
+    assert "Loading Qwen3 30B" in events[0].text
+    assert "".join(e.text for e in events if e.type == "text") == "Local Qwen."
+    assert events[-1].type == "done"
+    assert events[-1].input_tokens == 80
+    load = next(r for r in fake.requests if r.url.path == "/api/v1/models/load")
+    assert json.loads(load.content)["context_length"] >= 40_000 / 3.5 + 512
+    chat = next(r for r in fake.requests if r.url.path == "/v1/chat/completions")
+    assert json.loads(chat.content)["model"] == QWEN
+
+
+def test_lmstudio_reuses_a_loaded_model_that_fits() -> None:
+    fake = FakeStudio(loaded={QWEN: 65536})
+    events = run(_studio(fake).stream(REQUEST.model_copy(update={"model": QWEN})))
+    assert [e.type for e in events][-1] == "done"
+    assert "status" not in [e.type for e in events]
+    assert not any(r.url.path.endswith(("/load", "/unload")) for r in fake.requests)
+
+
+def test_lmstudio_reloads_a_model_loaded_with_too_small_a_context() -> None:
+    fake = FakeStudio(loaded={QWEN: 4096})
+    request = REQUEST.model_copy(update={"model": QWEN, "system": "x" * 40_000})
+    events = run(_studio(fake).stream(request))
+    assert events[0].text.startswith("Reloading")
+    assert fake.loaded[QWEN] >= 16384
+
+
+def test_lmstudio_unknown_model_is_an_error_not_a_substitution() -> None:
+    # LM Studio itself answers an unknown name with whichever model is loaded.
+    fake = FakeStudio(loaded={QWEN: 65536})
+    events = run(_studio(fake).stream(REQUEST.model_copy(update={"model": "other-model"})))
+    assert [e.type for e in events] == ["error"]
+    assert not any(r.url.path == "/v1/chat/completions" for r in fake.requests)
+
+
+def test_lmstudio_server_is_started_on_loopback_without_cors() -> None:
+    lms = FakeLms()
+    studio = LMStudio("http://localhost:1240", studio_off(), cli="/opt/lms", runner=lms)
+
+    async def start() -> bool:
+        try:
+            return await studio.start_server()
+        finally:
+            await studio.aclose()
+
+    asyncio.run(start())  # the fake server never comes up; only the command matters here
+    command = lms.calls[0]
+    assert command == ["/opt/lms", "server", "start", "--bind", "127.0.0.1", "--port", "1240"]
+    assert "--cors" not in command

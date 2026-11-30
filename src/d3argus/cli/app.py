@@ -8,7 +8,7 @@ import sys
 import tempfile
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 from rich import box
@@ -342,6 +342,28 @@ def dashboard(
         raise ConfigError(f"could not listen on 127.0.0.1:{port}: {exc.strerror}") from None
 
 
+@app.command(name="app")
+def desktop_app(
+    page: Annotated[
+        str | None,
+        typer.Option(
+            "--page", help="Page to open: command, overview, audits, findings, chat, models…"
+        ),
+    ] = None,
+) -> None:
+    """Open d3argus as a desktop application, in its own window."""
+    from d3argus.desktop import PAGES, run_app  # imported lazily: needs the desktop extra
+
+    if page is not None and page not in PAGES:
+        raise ConfigError(f"unknown page {page!r}; choose one of {', '.join(PAGES)}")
+    dirs = resolve_app_dirs()
+    ensure_private_dir(dirs.data_dir)
+    try:
+        run_app(dirs, page=page)
+    except OSError as exc:
+        raise ConfigError(f"could not start the local server: {exc}") from None
+
+
 _VERDICT_EXIT = {
     Verdict.BLOCKED: ExitCode.BLOCKING_FINDINGS,
     Verdict.INSUFFICIENT_COVERAGE: ExitCode.INCOMPLETE,
@@ -359,7 +381,9 @@ def _audit(
     report_target: Path | None,
     output_format: "OutputFormat",
 ) -> None:
-    def progress(stage: str, detail: str) -> None:
+    def progress(stage: str, detail: str, /, **facts: Any) -> None:
+        if facts.get("phase") == "start":
+            return
         err.print(Text(f"  {stage:<14}", style="dim") + Text(safe_text(detail), style="dim"))
 
     err.print(Text(f"Auditing {safe_text(str(root))}", style="bold"))

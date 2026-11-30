@@ -12,6 +12,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any, Protocol
 from uuid import UUID, uuid4
 
 from d3argus import __version__
@@ -41,7 +42,37 @@ from d3argus.workspace.history import sanitized_clone
 from d3argus.workspace.manifest import SnapshotManifest
 from d3argus.workspace.walker import build_manifest
 
-Progress = Callable[[str, str], None]
+
+class Progress(Protocol):
+    """Receives one line per audit step for people (``detail``) and, for interfaces that show the
+    audit live, structured facts: ``phase`` is ``start`` or ``end``, and an ``end`` may carry
+    counts, durations and the first few routes or findings found. Facts never include evidence or
+    file contents; findings carry only severity, title and path."""
+
+    def __call__(self, stage: str, detail: str, /, **facts: Any) -> None: ...
+
+
+def _quiet(stage: str, detail: str, /, **facts: Any) -> None:
+    return None
+
+
+SAMPLE = 8
+"""Findings per step shown while an audit runs (the report has them all)."""
+
+
+def _sample(findings: list[Finding]) -> list[dict[str, str]]:
+    ranked = sorted(findings, key=lambda f: _SEVERITY_RANK.get(f.severity.value, 9))
+    return [
+        {
+            "severity": f.severity.value,
+            "title": f.title[:160],
+            "path": f.locations[0].path[:200] if f.locations else "",
+        }
+        for f in ranked[:SAMPLE]
+    ]
+
+
+_SEVERITY_RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
 Locator = Callable[[Adapter], tuple[str, str] | None]
 
 _LANGUAGES = {
@@ -161,7 +192,7 @@ def run_audit(
     dirs: AppDirs,
     *,
     options: AuditOptions = AuditOptions(),
-    progress: Progress = lambda stage, detail: None,
+    progress: Progress = _quiet,
     adapters: Mapping[str, Adapter] | None = None,
     locator: Locator | None = None,
 ) -> AuditReport:
@@ -177,12 +208,32 @@ def run_audit(
         ensure_private_dir(workdir)
         snapshot.mkdir(mode=0o700)
         storage.transition(sid, AuditState.SNAPSHOT)
+        progress("snapshot", "copying files read-only", phase="start")
+        step = time.monotonic()
         manifest = build_manifest(root, config.scope, copy_to=snapshot)
-        progress("snapshot", f"{len(manifest.files):,} files")
+        progress(
+            "snapshot",
+            f"{len(manifest.files):,} files",
+            phase="end",
+            status="ok",
+            files=len(manifest.files),
+            bytes=manifest.bytes_included,
+            excluded=len(manifest.exclusions) + manifest.exclusions_omitted,
+            duration_ms=_ms(step),
+        )
 
         storage.transition(sid, AuditState.INVENTORY)
+        progress("inventory", "detecting languages and manifests", phase="start")
+        step = time.monotonic()
         inventory = _inventory(manifest)
-        progress("inventory", ", ".join(inventory.languages) or "no recognized languages")
+        progress(
+            "inventory",
+            ", ".join(inventory.languages) or "no recognized languages",
+            phase="end",
+            status="ok",
+            languages=dict(inventory.languages),
+            duration_ms=_ms(step),
+        )
 
         storage.transition(sid, AuditState.CONTEXT_BUILDING)
         ctx = ScanContext(
@@ -204,12 +255,23 @@ def run_audit(
         scan_history = (
             config.scanners.scan_history if options.scan_history is None else options.scan_history
         )
+        if scan_history:
+            progress("history", "cloning history without hooks or filters", phase="start")
+        step = time.monotonic()
         history = (
             sanitized_clone(root, workdir / "history.git", timeout=config.scanners.timeout_seconds)
             if scan_history
             else None
         )
         history_note = history.note if history else "history scanning disabled"
+        if scan_history:
+            progress(
+                "history",
+                history_note,
+                phase="end",
+                status="ok" if history and history.path else "skipped",
+                duration_ms=_ms(step),
+            )
         ctx.history_clone = history.path if history else None
         tool_runs, raw = _run_scanners(
             ctx, config, adapters or ADAPTERS, locator or locate, progress
@@ -218,9 +280,22 @@ def run_audit(
         raw = [*context_raw, *raw]
 
         storage.transition(sid, AuditState.VERIFICATION)
+        progress("verification", f"checking evidence for {len(raw)} result(s)", phase="start")
+        step = time.monotonic()
         files = {f.path for f in manifest.files}
         validated = [validate_evidence(f, snapshot, files, started) for f in raw]
         unique, _ = deduplicate(validated)
+        rejected = sum(1 for f in validated if f.verification_status.value == "rejected")
+        progress(
+            "verification",
+            f"{len(unique)} unique finding(s), {len(raw) - len(unique)} duplicate(s)",
+            phase="end",
+            status="ok",
+            results=len(raw),
+            unique=len(unique),
+            rejected=rejected,
+            duration_ms=_ms(step),
+        )
         previous = storage.previous_scan(str(root), sid)
         findings = _with_history(unique, storage.first_seen_by_fingerprint(str(root), sid))
         findings = _accept(findings, config.policy.accepted, started, "user configuration")
@@ -240,6 +315,16 @@ def run_audit(
             gaps,
             block_threshold=config.policy.block_threshold,
             review_threshold=config.policy.review_threshold,
+        )
+        progress(
+            "gate",
+            gate.verdict.value.replace("_", " "),
+            phase="end",
+            status="ok",
+            verdict=gate.verdict.value,
+            new=changes.new,
+            recurring=changes.recurring,
+            resolved=changes.resolved,
         )
 
         storage.transition(sid, AuditState.REPORTING)
@@ -300,11 +385,12 @@ def _build_context(
     ctx: ScanContext, progress: Progress
 ) -> tuple[ApplicationContext | None, ToolRun, list[Finding]]:
     started = time.monotonic()
+    progress("context", "parsing routes, guards and data access", phase="start")
     try:
         context = build_context(ctx.tree, ctx.manifest)
         findings = context_findings(context, ctx)
     except Exception as exc:  # noqa: BLE001 - a parser bug must not stop the scanners
-        progress("context", "failed")
+        progress("context", "failed", phase="end", status="failed", duration_ms=_ms(started))
         return (
             None,
             ToolRun(
@@ -320,7 +406,21 @@ def _build_context(
     frameworks = ", ".join(f.name for f in context.frameworks) or "no supported framework"
     unguarded = sum(1 for r in context.routes if not r.guarded and "public-by-design" not in r.tags)
     progress(
-        "context", f"{frameworks}; {len(context.routes)} route(s), {unguarded} without a guard"
+        "context",
+        f"{frameworks}; {len(context.routes)} route(s), {unguarded} without a guard",
+        phase="end",
+        status="ok",
+        frameworks=[f.name for f in context.frameworks],
+        files_parsed=context.files_parsed,
+        routes=len(context.routes),
+        unguarded=unguarded,
+        route_sample=[
+            {"method": r.method, "path": r.path[:200], "guarded": r.guarded}
+            for r in context.routes[:60]
+        ],
+        findings=len(findings),
+        found=_sample(findings),
+        duration_ms=_ms(started),
     )
     return (
         context,
@@ -371,9 +471,10 @@ def _run_scanners(
                     detail=f"not installed ({' or '.join(adapter.executables)})",
                 )
             )
-            progress(name, "not installed")
+            progress(name, "not installed", phase="end", status="missing")
             continue
         executable, version = found
+        progress(name, f"running {Path(executable).name} {version or ''}".strip(), phase="start")
         ctx.workdir.mkdir(mode=0o700, parents=True, exist_ok=True)
         try:
             result = adapter.scan(ctx, executable, version)
@@ -393,8 +494,21 @@ def _run_scanners(
                 notes=result.notes,
             ),
         )
-        progress(name, f"{result.status.value}, {len(result.findings)} finding(s)")
+        progress(
+            name,
+            f"{result.status.value}, {len(result.findings)} finding(s)",
+            phase="end",
+            status=result.status.value,
+            version=version,
+            findings=len(result.findings),
+            found=_sample(result.findings),
+            duration_ms=result.duration_ms,
+        )
     return runs, findings
+
+
+def _ms(since: float) -> int:
+    return int((time.monotonic() - since) * 1000)
 
 
 def _coverage_gaps(manifest: SnapshotManifest, runs: list[ToolRun]) -> list[str]:

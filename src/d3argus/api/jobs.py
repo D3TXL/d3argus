@@ -8,10 +8,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from d3argus.engine.audit import Progress
 from d3argus.errors import D3argusError
 from d3argus.reporting.model import AuditReport
 
-Runner = Callable[[Path, Callable[[str, str], None]], AuditReport]
+Runner = Callable[[Path, Progress], AuditReport]
 
 
 @dataclass
@@ -57,8 +58,10 @@ class Jobs:
             self._jobs[job.id] = job
             self._active = job
 
-        def progress(stage: str, detail: str) -> None:
-            job.emit({"type": "stage", "stage": stage, "detail": detail, "at": time.time()})
+        def progress(stage: str, detail: str, /, **facts: Any) -> None:
+            job.emit(
+                {**facts, "type": "stage", "stage": stage, "detail": detail, "at": time.time()}
+            )
 
         def work() -> None:
             try:

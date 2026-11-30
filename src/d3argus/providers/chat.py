@@ -1,11 +1,13 @@
-"""Types shared by the streaming chat adapters (Anthropic, OpenAI, Ollama)."""
+"""Types shared by the streaming chat adapters (Anthropic, OpenAI, Ollama, LM Studio)."""
 
 from collections.abc import AsyncIterator
 from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
-ProviderName = Literal["anthropic", "openai", "ollama"]
+ProviderName = Literal["anthropic", "openai", "ollama", "lmstudio"]
+LOCAL_PROVIDERS: frozenset[str] = frozenset({"ollama", "lmstudio"})
+"""Providers that run on this computer and are reached on a loopback address only."""
 
 
 class _Model(BaseModel):
@@ -25,7 +27,9 @@ class ChatRequest(_Model):
 
 
 class ChatEvent(_Model):
-    type: Literal["text", "done", "error", "refusal"]
+    type: Literal["status", "text", "done", "error", "refusal"]
+    """``status`` is progress shown to the user (loading a model); the last event is ``done``,
+    ``error`` or ``refusal``."""
     text: str = ""
     model: str | None = None
     input_tokens: int | None = None
@@ -39,6 +43,17 @@ class ModelEntry(_Model):
     name: str
     size_bytes: int | None = None
     details: str | None = None
+    loaded: bool | None = None
+    """For local runtimes that keep models in memory: whether it is loaded now."""
+
+
+def context_tokens(request: ChatRequest, ceiling: int = 65536) -> int:
+    """Context window to ask a local runtime for: the prompt (about 3.5 characters per token)
+    plus the answer, rounded up to a power of two. Local runtimes default to a few thousand
+    tokens and silently drop the start of the prompt beyond it, which is where the audit is."""
+    characters = len(request.system) + sum(len(m.content) for m in request.messages)
+    needed = int(characters / 3.5) + request.max_output_tokens + 512
+    return max(4096, min(ceiling, 1 << (needed - 1).bit_length()))
 
 
 class ChatProvider(Protocol):
