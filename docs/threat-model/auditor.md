@@ -1,0 +1,108 @@
+# Threat model: the auditor itself
+
+> **Status: initial, Phase 0.** Updated at the end of every phase. Each mitigation becomes a test before the phase that implements it can close.
+
+A security tool that reads hostile code is itself an attack surface. This document covers d3argus v1 running on a developer machine or CI runner while it audits a repository that may have been written by an attacker.
+
+## Assets
+
+| ID | Asset | Why it matters |
+| --- | --- | --- |
+| A1 | Host secrets outside the repository: SSH keys, cloud credentials, other projects | Reading them is the most direct way to turn a code review into a compromise |
+| A2 | Provider API keys | Direct financial and account abuse |
+| A3 | Audited source code, including secrets in it | Confidentiality of the user's work |
+| A4 | Audit results | An unpublished list of vulnerabilities is sensitive |
+| A5 | Integrity of the verdict | A false CONDITIONAL PASS is a security failure, not a cosmetic one |
+| A6 | Provider spend | Runaway costs are a denial of service against the user's wallet |
+| A7 | Host integrity | Arbitrary code execution on the user's machine |
+
+## Adversaries
+
+| ID | Adversary | Capability |
+| --- | --- | --- |
+| ADV1 | **Author of the audited repository** (primary) | Full control of file contents, file names, symlinks, sizes, git metadata and anything a model will read |
+| ADV2 | A web page open in the user's browser | Can send requests to `localhost`, attempt DNS rebinding |
+| ADV3 | Model output | Wrong, manipulated through ADV1's injected text, or simply malformed |
+| ADV4 | Compromised scanner release or download path | Supplies the binary d3argus executes |
+| ADV5 | Other local users or processes on a shared machine | Can read world-readable files |
+| ADV6 | Malicious contribution to d3argus or a compromised CI dependency | Targets everyone who installs the tool |
+
+Out of scope: an already compromised host or OS, a provider that misuses data it was legitimately sent (that is a trust decision documented in [privacy](../architecture/privacy.md)), side channels and physical access.
+
+## Trust boundaries
+
+```mermaid
+flowchart LR
+    subgraph untrusted[Untrusted input]
+        REPO[(Audited repository)]
+        LLMOUT[Model responses]
+        WEB[Browser pages]
+    end
+    subgraph host[User account on the host]
+        subgraph d3[d3argus process]
+            WS[Workspace and snapshot]
+            ENG[Engine and policy]
+            EG[Egress guard]
+            API[Local API]
+        end
+        SCN[Scanner subprocesses]
+        STORE[(Local state)]
+        HOME[(Home dir secrets)]
+    end
+    subgraph remote[Remote]
+        PROV[LLM providers]
+    end
+
+    REPO -- TB1 --> WS
+    ENG -- TB2 --> SCN
+    EG -- TB3 --> PROV
+    PROV -- TB4 --> LLMOUT --> ENG
+    WEB -- TB5 --> API
+    ENG -- TB6 --> STORE
+    ENG -. must never read .-> HOME
+```
+
+| Boundary | Description |
+| --- | --- |
+| TB1 | Repository content enters d3argus |
+| TB2 | d3argus hands untrusted files to third-party parsers (scanners) |
+| TB3 | Data leaves the machine |
+| TB4 | Model output comes back in |
+| TB5 | Browser talks to the local API |
+| TB6 | d3argus writes state other local principals might read |
+| TB7 | Reports and remediation tasks leave d3argus: SARIF to code hosts, HTML to colleagues, Markdown to coding agents |
+
+## Threats
+
+STRIDE category in brackets.
+
+| ID | Boundary | Threat | Mitigation | Residual risk |
+| --- | --- | --- | --- | --- |
+| T-01 | TB1, TB4 | Prompt injection in repository content makes a model invent, downplay or suppress findings [T] | Roles have no tools; schema-validated output; evidence validated in code; independent cross-provider review; scanners are unaffected; injection-like text is reported as a finding | **Suppression remains possible.** Reduced, not eliminated. |
+| T-02 | TB1 | A symlink in the repository points outside the root (e.g. to `~/.ssh/id_ed25519`), its content is read and sent to a provider [I] | `lstat` every entry; symlinks are recorded but never followed out of the root; resolved paths must stay under the canonical root; the snapshot contains regular files only | Windows junctions and reparse points need dedicated tests |
+| T-03 | TB1 | A hard link to a file outside the root, e.g. produced when extracting an untrusted archive [I] | Files with more than one link are skipped and reported unless the user opts in | Platform-dependent link counts |
+| T-04 | TB1, TB2 | Path traversal through file names or scanner output (`../../`), later used as a path [T, I] | Every path from any source is re-validated against the snapshot index before use | |
+| T-05 | TB1, TB2 | Repository-local git configuration or attributes run commands when a git-based tool runs: `core.fsmonitor`, diff `textconv`, filter drivers, hooks [E] | Never run git in the user's working copy. History scans run on a fresh clone in a private temp directory: hooks are not copied, repository config is not inherited, system and global config are disabled, and our own git calls pass `--no-textconv --no-ext-diff`. Each third-party tool that shells out to git is verified against a booby-trapped fixture in Phase 2. Submodules are never fetched. `doctor` refuses git versions with known clone vulnerabilities. | Relies on git's own guarantees for local clones |
+| T-06 | TB2 | A crafted file exploits a scanner's parser [E] | Scanners run with a minimal environment (no API keys, no real `HOME`), timeouts, output size caps, and resource limits where the OS supports them. Optional container mode: read-only mount, no network. | **Without container mode, a scanner exploit runs as the user.** Container mode is recommended for code you do not trust. |
+| T-07 | TB2 | Command or argument injection through tool invocation [E] | Argument vectors only, never a shell. Argument templates are fixed in code. Only validated snapshot paths are interpolated, and they are passed after `--` where the tool supports it. Tests use names with leading dashes, newlines and `$(…)`. | |
+| T-08 | TB1 | Resource exhaustion: huge files, millions of files, deep nesting, pathological regex inputs [D] | Size and count limits at snapshot time, parser timeouts, no archive extraction in v1. Hit limits are reported as coverage gaps. | |
+| T-09 | TB3 | Secrets in the audited code are sent to a provider [I] | Redaction inside the egress guard, transfer preview, transfer ledger, tests against a synthetic secret corpus | Unknown secret formats |
+| T-10 | TB3 | Code is sent to an unauthorized destination through failover, misconfiguration or an injected base URL [I] | Destinations come only from user config. In-repo config cannot add destinations. No silent failover. TLS verification cannot be disabled from config. | |
+| T-11 | TB4, TB7 | Model or repository text rendered as markup in the dashboard or an HTML report (stored XSS) [T, E] | All such text is untrusted. Markdown rendered through a sanitizer with no raw HTML and a link-scheme allowlist. Strict CSP without `unsafe-inline`. HTML reports contain no scripts, or only hash-pinned ones. | |
+| T-12 | TB1, TB4 | Terminal escape sequences in file names, code or model output printed by the CLI [T] | Control characters and ANSI sequences are escaped before printing; Rich markup is disabled for untrusted strings | |
+| T-13 | TB5 | CSRF or DNS rebinding against the local API [S, E] | Bind to `127.0.0.1`. Random per-launch token passed in the URL fragment and sent as a header. `Host` allowlist, `Origin` check, no CORS, no state-changing `GET`. The event stream requires the token too. | |
+| T-14 | TB5 | Dashboard exposed to the local network by mistake [I] | Non-loopback binding requires an explicit flag, prints a warning and forces authentication | |
+| T-15 | TB6 | Keys or results readable by other local users [I] | Keys in the OS keychain. Data directory `0700`, files `0600`. No plaintext secrets on disk. | Windows ACL behavior to be tested |
+| T-16 | ADV4 | Tampered scanner binary [E] | No automatic downloads. The install command pins versions and SHA-256 digests and verifies vendor signatures or provenance where published. Every report lists each tool's path and version. | Tools installed by the user from other sources are trusted as-is, and reported |
+| T-17 | TB1 | The audited repository relaxes auditor policy through an in-repo config file, e.g. "ignore `auth/`" [T] | In-repo config may only narrow scope or add context hints. It cannot disable scanners, lower thresholds or add destinations. Any in-repo config that was used is listed in the report. | |
+| T-18 | A5 | A crashed or timed-out scanner is read as "clean" [T, R] | Every tool run has an explicit status. A failed required tool is a coverage gap, and coverage gaps drive INSUFFICIENT COVERAGE. | |
+| T-19 | A6 | Cost runaway through a large repository or retry loops [D] | Budget reservations before every request, bounded retries, fixed pipeline without agent loops | |
+| T-20 | ADV6 | Malicious pull request or compromised CI dependency [E] | Least-privilege workflow tokens, no secrets on `pull_request` runs, third-party actions pinned by commit SHA, dependency review, mandatory review of security-sensitive paths | |
+| T-21 | TB7 | Exported remediation tasks act as an injection vector for the coding agent that consumes them [T] | Tasks are framed as data derived from untrusted code, contain acceptance criteria rather than commands, and include no executable instructions | Depends on the consuming agent |
+| T-22 | TB7 | Shared reports leak vulnerability details or code [I] | Secrets always masked; option to omit code excerpts; reports marked confidential by default | |
+
+## Open questions
+
+- Which Windows mechanisms can enforce scanner isolation without administrator rights.
+- How Linux secret storage behaves on headless CI runners without a Secret Service daemon, and whether the environment-variable fallback should require an explicit opt-in.
+- Whether each candidate scanner disables git `textconv` and external diff drivers when it shells out to git (to be tested in Phase 2, see T-05).
