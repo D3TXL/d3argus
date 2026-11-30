@@ -1,0 +1,35 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#171d2a"/><stop offset="1" stop-color="#06080c"/>
+  </linearGradient>
+  <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#7b61ff" stop-opacity="0.55"/><stop offset="1" stop-color="#7b61ff" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="core" cx="42%" cy="38%" r="70%">
+    <stop offset="0" stop-color="#f3efff"/><stop offset="0.35" stop-color="#b9a8ff"/><stop offset="1" stop-color="#6b4ff6"/>
+  </radialGradient>
+  <linearGradient id="blue" x1="0" x2="1"><stop offset="0" stop-color="#2f6ff0"/><stop offset="1" stop-color="#5ea2ff"/></linearGradient>
+  <linearGradient id="red" x1="0" x2="1"><stop offset="0" stop-color="#e5304f"/><stop offset="1" stop-color="#ff6b5a"/></linearGradient>
+  <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+    <path d="M40 0H0V40" fill="none" stroke="#94a3b8" stroke-opacity="0.07" stroke-width="2"/>
+  </pattern>
+  <clipPath id="sq"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+  <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
+</defs>
+<g clip-path="url(#sq)">
+  <rect x="100" y="100" width="824" height="824" fill="url(#bg)"/>
+  <rect x="100" y="100" width="824" height="824" fill="url(#grid)"/>
+  <circle cx="512" cy="512" r="330" fill="url(#halo)"/>
+</g>
+<rect x="101.5" y="101.5" width="821" height="821" rx="184" fill="none" stroke="#ffffff" stroke-opacity="0.09" stroke-width="3"/>
+<g filter="url(#glow)" opacity="0.8">
+  <path d="M232 512 Q512 250 792 512" fill="none" stroke="#3b82f6" stroke-width="62" stroke-linecap="round"/>
+  <path d="M232 512 Q512 774 792 512" fill="none" stroke="#ef4444" stroke-width="62" stroke-linecap="round"/>
+</g>
+<path d="M232 512 Q512 250 792 512" fill="none" stroke="url(#blue)" stroke-width="62" stroke-linecap="round"/>
+<path d="M232 512 Q512 774 792 512" fill="none" stroke="url(#red)" stroke-width="62" stroke-linecap="round"/>
+<circle cx="512" cy="512" r="104" fill="#7b61ff" filter="url(#glow)" opacity="0.9"/>
+<circle cx="512" cy="512" r="88" fill="url(#core)"/>
+<circle cx="486" cy="484" r="22" fill="#ffffff" opacity="0.85"/>
+</svg></body></html>

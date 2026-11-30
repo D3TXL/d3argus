@@ -15,6 +15,7 @@ export function Activity() {
   return (
     <>
       <PageHeader
+        eyebrow="System"
         title="Data sent"
         subtitle="Every chat request to a model, with its size and destination. Content is never stored here, only its hash."
       />
@@ -43,7 +44,7 @@ export function Activity() {
               {rows.map((row, index) => (
                 <tr key={index}>
                   <td className="px-4 py-2 text-muted">{when(row.at)}</td>
-                  <td className={cx("px-2 py-2", row.provider === "ollama" ? "text-emerald-300" : "text-fg")}>
+                  <td className={cx("px-2 py-2", row.provider === "ollama" ? "text-signal" : "text-fg")}>
                     {row.destination}
                   </td>
                   <td className="px-2 py-2 font-mono text-[12px]">{row.model}</td>

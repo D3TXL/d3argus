@@ -226,12 +226,15 @@ export interface ScanSummary {
   findings: number;
 }
 
+export type ProviderName = "anthropic" | "openai" | "ollama" | "lmstudio";
+
 export interface ModelEntry {
-  provider: "anthropic" | "openai" | "ollama";
+  provider: ProviderName;
   id: string;
   name: string;
   size_bytes?: number | null;
   details?: string | null;
+  loaded?: boolean | null;
 }
 
 export interface KeyState {
@@ -243,6 +246,7 @@ export interface KeyState {
 export interface ModelsOverview {
   keychain: string | null;
   ollama: { running: boolean; version: string | null; models: ModelEntry[] };
+  lmstudio: { installed: boolean; running: boolean; models: ModelEntry[] };
   providers: { anthropic: KeyState; openai: KeyState };
 }
 

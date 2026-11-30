@@ -50,12 +50,18 @@ Changelog = "https://github.com/D3TXL/d3argus/blob/main/CHANGELOG.md"
 [project.scripts]
 d3argus = "d3argus.cli.app:main"
 
+[project.optional-dependencies]
+desktop = [
+    "pywebview>=6.2.1",
+]
+
 [dependency-groups]
 dev = [
   "httpx>=0.29.0",
   "hypothesis>=6.170",
   "mypy>=2.4",
   "playwright>=1.65.2",
+  "pyinstaller>=6.22.3",
   "pytest>=9.2",
   "pytest-cov>=7.1",
   "ruff>=0.17",
@@ -101,6 +107,11 @@ warn_unreachable = true
 plugins = ["pydantic.mypy"]
 files = ["src", "tests"]
 exclude = ["^tests/rules/", "^tests/fixtures/apps/"]
+
+[[tool.mypy.overrides]]
+# The desktop shell's native modules: optional (the desktop extra) and untyped.
+module = ["AppKit", "PyObjCTools", "PyObjCTools.*", "Quartz", "webview", "webview.*"]
+ignore_missing_imports = true
 
 [tool.pydantic-mypy]
 init_forbid_extra = true

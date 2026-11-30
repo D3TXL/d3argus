@@ -1,26 +1,35 @@
 import { ChevronRight, ShieldAlert, ShieldCheck } from "lucide-react";
 import { Fragment, useState } from "react";
 import type { Route } from "../api";
-import { Card, Checkbox, Empty, PageHeader, SeverityBadge, Spinner, cx, onActivate } from "../components/ui";
+import {
+  Card,
+  Checkbox,
+  Empty,
+  LoadingPage,
+  PageHeader,
+  SeverityBadge,
+  cx,
+  onActivate,
+} from "../components/ui";
 import { navigate, useAudit, usePlace } from "../state";
 
 const METHOD: Record<string, string> = {
   GET: "text-sky-300",
-  POST: "text-emerald-300",
-  PUT: "text-amber-200",
-  PATCH: "text-amber-200",
-  DELETE: "text-red-300",
+  POST: "text-signal",
+  PUT: "text-[#f7d687]",
+  PATCH: "text-[#f7d687]",
+  DELETE: "text-[#ff8ea2]",
   ANY: "text-violet-300",
 };
 
 function GuardCell({ route }: { route: Route }) {
   if (route.tags.includes("webhook") && !route.guards.length) {
     return route.signature_check ? (
-      <span className="inline-flex items-center gap-1 text-emerald-300">
+      <span className="inline-flex items-center gap-1 text-signal">
         <ShieldCheck className="size-3.5" /> signature check
       </span>
     ) : (
-      <span className="inline-flex items-center gap-1 text-amber-200">
+      <span className="inline-flex items-center gap-1 text-[#f7d687]">
         <ShieldAlert className="size-3.5" /> no signature check
       </span>
     );
@@ -29,13 +38,13 @@ function GuardCell({ route }: { route: Route }) {
     return route.tags.includes("public-by-design") ? (
       <span className="text-dim">public</span>
     ) : (
-      <span className="inline-flex items-center gap-1 text-amber-200">
+      <span className="inline-flex items-center gap-1 text-[#f7d687]">
         <ShieldAlert className="size-3.5" /> none found
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 text-emerald-300">
+    <span className="inline-flex items-center gap-1 text-signal">
       <ShieldCheck className="size-3.5" />
       <span className="truncate">
         {route.guards
@@ -53,7 +62,7 @@ export function Surface() {
   const [onlyUnguarded, setOnlyUnguarded] = useState(params.get("unguarded") === "1");
   const [open, setOpen] = useState<number | null>(null);
 
-  if (!report) return loading ? <Spinner /> : <Empty title="No audit selected" />;
+  if (!report) return loading ? <LoadingPage /> : <Empty title="No audit selected" />;
   const context = report.context;
   if (!context) return <Empty title="The context engine did not run for this audit" />;
   const routes = context.routes
@@ -78,6 +87,7 @@ export function Surface() {
   return (
     <>
       <PageHeader
+        eyebrow="Operate"
         title="Attack surface"
         subtitle={`${context.routes.length} routes in ${context.frameworks.map((f) => f.name).join(", ") || "no supported framework"} · recovered by parsing, nothing executed`}
         actions={
@@ -141,7 +151,7 @@ export function Surface() {
                               </span>
                             ))}
                           {findings.length > 0 && (
-                            <span className="rounded bg-amber-400/10 px-1.5 text-[11px] text-amber-200">
+                            <span className="rounded bg-[#f5c451]/10 px-1.5 text-[11px] text-[#f7d687]">
                               {findings.length} to review
                             </span>
                           )}
@@ -164,7 +174,7 @@ export function Surface() {
                       </td>
                     </tr>
                     {expanded && (
-                      <tr className="bg-ink-950/50">
+                      <tr className="bg-ink-925/70">
                         <td />
                         <td colSpan={4} className="space-y-3 px-2 pb-4 pt-1 text-[12.5px]">
                           <div className="font-mono text-dim">
@@ -183,7 +193,7 @@ export function Surface() {
                                 <ul className="space-y-1">
                                   {route.guards.map((g, i) => (
                                     <li key={i} className="font-mono text-[12px]">
-                                      <span className="text-emerald-300">{g.name}</span>{" "}
+                                      <span className="text-signal">{g.name}</span>{" "}
                                       <span className="text-dim">
                                         {g.kind}
                                         {g.inferred ? ", inferred from matcher" : ""} · {g.ref.path}:

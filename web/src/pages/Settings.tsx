@@ -17,6 +17,7 @@ export function Settings() {
   return (
     <>
       <PageHeader
+        eyebrow="System"
         title="Environment"
         subtitle="What d3argus found on this computer. Scanners are separate programs you install."
       />
@@ -31,7 +32,7 @@ export function Settings() {
                 <li key={tool.name} className="flex items-center justify-between gap-3 px-4 py-2.5">
                   <span className="flex items-center gap-2">
                     {tool.installed ? (
-                      <CheckCircle2 className="size-4 text-emerald-400" />
+                      <CheckCircle2 className="size-4 text-signal" />
                     ) : (
                       <CircleSlash className="size-4 text-dim" />
                     )}
@@ -66,7 +67,7 @@ export function Settings() {
           {report && (report.coverage_gaps.length > 0 || report.limitations.length > 0) && (
             <Card title="Limits of the selected audit" className="md:col-span-2">
               {report.coverage_gaps.length > 0 && (
-                <ul className="mb-3 space-y-1 text-amber-200">
+                <ul className="mb-3 space-y-1 text-[#f7d687]">
                   {report.coverage_gaps.map((gap) => (
                     <li key={gap}>{gap}</li>
                   ))}

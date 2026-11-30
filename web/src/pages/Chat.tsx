@@ -1,8 +1,8 @@
-import { ArrowUp, Cloud, HardDrive, ShieldCheck, Square } from "lucide-react";
+import { ArrowUp, Bot, Cloud, HardDrive, ShieldCheck, Sparkles, Square, User } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Markdown from "react-markdown";
 import { ApiError, api, stream, type ModelEntry, type ModelsOverview, type Preview } from "../api";
-import { Button, Empty, ErrorNote, Spinner, cx } from "../components/ui";
+import { Button, CopyButton, Empty, ErrorNote, Kbd, Spinner, cx } from "../components/ui";
 import { bytes } from "../format";
 import { navigate, useAudit, usePlace } from "../state";
 
@@ -10,8 +10,11 @@ interface Message {
   role: "user" | "assistant";
   content: string;
   note?: string;
+  status?: string;
   failed?: boolean;
 }
+
+const LOCAL = new Set(["ollama", "lmstudio"]);
 
 const SUGGESTIONS = [
   "What should I fix first, and why?",
@@ -30,6 +33,15 @@ function accepted(): Record<string, string> {
   }
 }
 
+function textOf(node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join("");
+  if (node && typeof node === "object" && "props" in node) {
+    return textOf((node as { props: { children?: ReactNode } }).props.children);
+  }
+  return "";
+}
+
 /** Turn [F3] into links the renderer shows as citation chips; nothing else becomes a link. */
 function withCitations(text: string): string {
   return text.replace(/\[(F\d{1,3})\](?!\()/g, "[$1](#cite-$1)");
@@ -45,6 +57,7 @@ function ModelPicker({
   onChange: (key: string) => void;
 }) {
   const groups: [string, ModelEntry[]][] = [
+    ["On this computer (LM Studio)", models.filter((m) => m.provider === "lmstudio")],
     ["On this computer (Ollama)", models.filter((m) => m.provider === "ollama")],
     ["Anthropic", models.filter((m) => m.provider === "anthropic")],
     ["OpenAI", models.filter((m) => m.provider === "openai")],
@@ -54,7 +67,7 @@ function ModelPicker({
       aria-label="Model"
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      className="h-8 max-w-72 rounded-md border border-line bg-ink-900 px-2 text-[13px] focus:border-accent/60 focus:outline-none"
+      className="h-8 max-w-80 rounded-lg border border-line-strong bg-ink-900 px-2 text-[13px] focus:border-accent/60 focus:outline-none"
     >
       {groups
         .filter(([, list]) => list.length)
@@ -90,10 +103,10 @@ function PreviewDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="preview-title"
-      className="fixed inset-0 z-30 flex items-center justify-center bg-black/60 p-4"
+      className="fixed inset-0 z-30 flex animate-fade items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
       onKeyDown={(event) => event.key === "Escape" && onCancel()}
     >
-      <div className="w-full max-w-xl rounded-lg border border-line bg-ink-900 shadow-2xl">
+      <div className="w-full max-w-xl animate-rise rounded-2xl border border-line-strong bg-ink-850 shadow-[0_32px_80px_-20px_rgb(0_0_0/0.8)]">
         <div className="border-b border-line px-5 py-4">
           <h2 id="preview-title" className="flex items-center gap-2 font-semibold">
             <Cloud className="size-4 text-accent-soft" /> This chat leaves your computer
@@ -121,7 +134,7 @@ function PreviewDialog({
             <dd className="text-[15px] font-semibold">{preview.redactions}</dd>
           </div>
           <div className="col-span-3 text-muted">
-            <ShieldCheck className="mr-1 inline size-3.5 text-emerald-400" />
+            <ShieldCheck className="mr-1 inline size-3.5 text-signal" />
             The repository is named by its folder only, never its full path.
             {preview.redaction_kinds.length > 0 && ` Masked: ${preview.redaction_kinds.join(", ")}.`}
           </div>
@@ -172,7 +185,10 @@ export function Chat() {
       const data = await api<ModelsOverview>("GET", "/api/models");
       if (cancelled) return;
       setOverview(data);
-      const found: ModelEntry[] = [...data.ollama.models];
+      const found: ModelEntry[] = [
+        ...(data.lmstudio.running ? data.lmstudio.models : []),
+        ...data.ollama.models,
+      ];
       for (const provider of ["anthropic", "openai"] as const) {
         if (!data.providers[provider].configured) continue;
         try {
@@ -209,7 +225,7 @@ export function Chat() {
 
   const [provider, ...rest] = modelKey.split(":");
   const model = rest.join(":");
-  const isLocal = provider === "ollama";
+  const isLocal = LOCAL.has(provider ?? "");
 
   const askPreview = useCallback(
     (data: Preview) => new Promise<boolean>((resolve) => setPreview({ data, resolve })),
@@ -280,12 +296,21 @@ export function Chat() {
   async function run(events: AsyncGenerator<{ event: string; data: Record<string, unknown> }>) {
     for await (const { event, data } of events) {
       if (event === "meta") setCitations(data.finding_ids as Record<string, string>);
+      if (event === "status") {
+        const status = String(data.text ?? "");
+        setMessages((current) => {
+          const next = [...current];
+          const last = next[next.length - 1];
+          if (last) next[next.length - 1] = { ...last, status };
+          return next;
+        });
+      }
       if (event === "text") {
         const piece = String(data.text ?? "");
         setMessages((current) => {
           const next = [...current];
           const last = next[next.length - 1];
-          if (last) next[next.length - 1] = { ...last, content: last.content + piece };
+          if (last) next[next.length - 1] = { ...last, content: last.content + piece, status: undefined };
           return next;
         });
       }
@@ -294,7 +319,13 @@ export function Chat() {
         setMessages((current) => {
           const next = [...current];
           const last = next[next.length - 1];
-          if (last) next[next.length - 1] = { ...last, note, failed: event === "error" && !last.content };
+          if (last)
+            next[next.length - 1] = {
+              ...last,
+              note,
+              status: undefined,
+              failed: event === "error" && !last.content,
+            };
           return next;
         });
       }
@@ -320,13 +351,27 @@ export function Chat() {
           <button
             type="button"
             onClick={() => navigate("findings", { finding: findingId })}
-            className="mx-0.5 rounded bg-accent/15 px-1 font-mono text-[12px] text-accent-soft hover:bg-accent/25"
+            className="mx-0.5 rounded-md bg-accent/15 px-1.5 py-px font-mono text-[11.5px] font-semibold text-accent-soft ring-1 ring-accent/30 ring-inset transition-colors hover:bg-accent/30"
           >
             {children}
           </button>
         );
       },
       img: () => null,
+      pre: ({ children }: { children?: ReactNode }) => {
+        const text = textOf(children);
+        return (
+          <div className="my-2 overflow-hidden rounded-lg border border-line bg-[#05070a]">
+            <div className="flex h-7 items-center justify-between border-b border-line bg-ink-900/70 pr-1 pl-3">
+              <span className="font-mono text-[10.5px] tracking-[0.08em] text-dim uppercase">code</span>
+              <CopyButton text={text} />
+            </div>
+            <pre className="scroll-thin overflow-x-auto p-3 font-mono text-[12.5px] leading-relaxed text-[#d7deea]">
+              {children}
+            </pre>
+          </div>
+        );
+      },
     }),
     [citations],
   );
@@ -340,7 +385,7 @@ export function Chat() {
   if (overview && models.length === 0) {
     return (
       <Empty title="No model available yet">
-        Download a local model with Ollama, or add an Anthropic or OpenAI key.{" "}
+        Start LM Studio or Ollama with a local model, or add an Anthropic or OpenAI key.{" "}
         <button type="button" className="text-accent-soft hover:underline" onClick={() => navigate("models")}>
           Open Models
         </button>
@@ -350,18 +395,21 @@ export function Chat() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[19px] font-semibold tracking-tight">Chat</h1>
-          <p className="text-[12.5px] text-muted">
+          <div className="mb-1 font-mono text-[10.5px] font-medium tracking-[0.14em] text-dim uppercase">
+            Assist
+          </div>
+          <h1 className="text-[22px] font-semibold tracking-[-0.02em]">Chat</h1>
+          <p className="mt-0.5 text-[12.5px] text-muted">
             Answers come from this audit's report only, and cite findings like [F2].
           </p>
         </div>
         <div className="flex items-center gap-2">
           <span
             className={cx(
-              "inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11.5px]",
-              isLocal ? "bg-emerald-500/10 text-emerald-300" : "bg-sky-500/10 text-sky-200",
+              "inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 font-mono text-[10.5px] font-medium ring-1 ring-inset",
+              isLocal ? "bg-signal/10 text-signal ring-signal/30" : "bg-cyan/10 text-cyan ring-cyan/30",
             )}
           >
             {isLocal ? <HardDrive className="size-3" /> : <Cloud className="size-3" />}
@@ -382,21 +430,24 @@ export function Chat() {
         </div>
       </div>
 
-      <div className="scroll-thin min-h-0 flex-1 space-y-4 overflow-y-auto rounded-lg border border-line bg-ink-900 p-4">
+      <div className="panel scroll-thin relative min-h-0 flex-1 overflow-y-auto">
         {messages.length === 0 && (
-          <div className="mx-auto max-w-lg py-8 text-center">
-            <p className="font-medium">Ask about this audit</p>
-            <p className="mt-1 text-muted">
+          <div className="relative mx-auto max-w-xl px-6 py-12 text-center">
+            <div className="mx-auto mb-4 flex size-11 items-center justify-center rounded-2xl border border-accent/30 bg-accent/10 text-accent-soft shadow-[0_0_30px_-6px_rgb(123_97_255/0.6)]">
+              <Sparkles className="size-5" />
+            </div>
+            <p className="text-[16px] font-semibold tracking-[-0.01em]">Ask about this audit</p>
+            <p className="mt-1.5 text-muted">
               The model sees the verdict, the route map and every finding with its masked evidence. It cannot
               open files or run anything.
             </p>
-            <div className="mt-4 grid gap-2 sm:grid-cols-2">
+            <div className="mt-6 grid gap-2 text-left sm:grid-cols-2">
               {SUGGESTIONS.map((s) => (
                 <button
                   key={s}
                   type="button"
                   onClick={() => void send(s)}
-                  className="rounded-md border border-line bg-ink-950/50 px-3 py-2 text-left text-[12.5px] text-muted hover:border-ink-700 hover:text-fg"
+                  className="rounded-xl border border-line bg-ink-925/70 px-3.5 py-3 text-[12.5px] text-muted transition-colors hover:border-accent/40 hover:bg-ink-850 hover:text-fg"
                 >
                   {s}
                 </button>
@@ -404,33 +455,76 @@ export function Chat() {
             </div>
           </div>
         )}
-        {messages.map((message, index) =>
-          message.role === "user" ? (
-            <div key={index} className="flex justify-end">
-              <div className="max-w-[80%] whitespace-pre-wrap rounded-lg bg-ink-800 px-3 py-2">
-                {message.content}
-              </div>
-            </div>
-          ) : (
-            <div key={index} className="max-w-[92%]">
-              {message.content ? (
-                <div className="prose-chat leading-relaxed">
-                  <Markdown skipHtml components={components}>
-                    {withCitations(message.content)}
-                  </Markdown>
+        <div className="space-y-6 px-6 py-5">
+          {messages.map((message, index) =>
+            message.role === "user" ? (
+              <div key={index} className="flex animate-rise justify-end gap-3">
+                <div className="max-w-[78%] rounded-2xl rounded-tr-md bg-gradient-to-b from-ink-750 to-ink-800 px-3.5 py-2.5 whitespace-pre-wrap ring-1 ring-line-strong">
+                  {message.content}
                 </div>
-              ) : (
-                !message.note && <Spinner />
-              )}
-              {message.note && (
-                <p className={cx("mt-1 text-[11.5px]", message.failed ? "text-red-300" : "text-dim")}>
-                  {message.note}
-                </p>
-              )}
-            </div>
-          ),
-        )}
-        <div ref={bottom} />
+                <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-ink-750 text-muted ring-1 ring-line-strong">
+                  <User className="size-3.5" />
+                </div>
+              </div>
+            ) : (
+              <div key={index} className="flex animate-rise gap-3">
+                <div
+                  className={cx(
+                    "flex size-7 shrink-0 items-center justify-center rounded-lg ring-1",
+                    isLocal
+                      ? "bg-signal/10 text-signal ring-signal/30"
+                      : "bg-accent/12 text-accent-soft ring-accent/30",
+                  )}
+                >
+                  <Bot className="size-3.5" />
+                </div>
+                <div className="min-w-0 max-w-[88%] flex-1">
+                  {message.status && !message.content && (
+                    <div className="flex items-center gap-2 font-mono text-[11.5px] text-signal">
+                      <Spinner className="border-t-signal" />
+                      {message.status}
+                    </div>
+                  )}
+                  {message.content ? (
+                    <div className="prose-chat">
+                      <Markdown skipHtml components={components}>
+                        {withCitations(message.content)}
+                      </Markdown>
+                      {busy && index === messages.length - 1 && (
+                        <span className="ml-0.5 inline-block h-[14px] w-[7px] translate-y-[2px] animate-blink rounded-[1px] bg-accent-soft" />
+                      )}
+                    </div>
+                  ) : (
+                    !message.note &&
+                    !message.status && (
+                      <div className="flex gap-1 py-2">
+                        <span className="size-1.5 animate-pulse rounded-full bg-dim" />
+                        <span className="size-1.5 animate-pulse rounded-full bg-dim [animation-delay:150ms]" />
+                        <span className="size-1.5 animate-pulse rounded-full bg-dim [animation-delay:300ms]" />
+                      </div>
+                    )
+                  )}
+                  {(message.note || (message.content && !busy)) && (
+                    <div className="mt-1.5 flex items-center gap-2">
+                      {message.note && (
+                        <span
+                          className={cx(
+                            "font-mono text-[10.5px]",
+                            message.failed ? "text-[#ff8ea2]" : "text-dim",
+                          )}
+                        >
+                          {message.note}
+                        </span>
+                      )}
+                      {message.content && <CopyButton text={message.content} />}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ),
+          )}
+          <div ref={bottom} />
+        </div>
       </div>
 
       {error && (
@@ -440,41 +534,53 @@ export function Chat() {
       )}
 
       <form
-        className="mt-3 flex items-end gap-2"
+        className="relative mt-3"
         onSubmit={(event) => {
           event.preventDefault();
           void send(input);
         }}
       >
-        <textarea
-          aria-label="Message"
-          rows={2}
-          value={input}
-          onChange={(event) => setInput(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey) {
-              event.preventDefault();
-              void send(input);
-            }
-          }}
-          placeholder="Ask about a finding, a route, or how to fix something…"
-          className="scroll-thin min-h-12 flex-1 resize-none rounded-lg border border-line bg-ink-900 px-3 py-2.5 text-[13.5px] placeholder:text-dim focus:border-accent/60 focus:outline-none"
-        />
-        {busy ? (
-          <Button aria-label="Stop" onClick={() => abort.current?.abort()} className="h-12 w-12">
-            <Square className="size-4" />
-          </Button>
-        ) : (
-          <Button
-            type="submit"
-            variant="primary"
-            aria-label="Send"
-            disabled={!input.trim() || !modelKey}
-            className="h-12 w-12"
-          >
-            <ArrowUp className="size-4" />
-          </Button>
-        )}
+        <div className="panel flex items-end gap-2 p-2 focus-within:border-accent/50 focus-within:shadow-[0_0_0_3px_rgb(123_97_255/0.12)]">
+          <textarea
+            aria-label="Message"
+            rows={2}
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                void send(input);
+              }
+            }}
+            placeholder="Ask about a finding, a route, or how to fix something…"
+            className="scroll-thin min-h-11 flex-1 resize-none bg-transparent px-2 py-1.5 text-[13.5px] placeholder:text-dim focus:outline-none"
+          />
+          {busy ? (
+            <Button
+              aria-label="Stop"
+              onClick={() => abort.current?.abort()}
+              className="size-9 rounded-xl p-0"
+            >
+              <Square className="size-3.5" fill="currentColor" />
+            </Button>
+          ) : (
+            <Button
+              type="submit"
+              variant="primary"
+              aria-label="Send"
+              disabled={!input.trim() || !modelKey}
+              className="size-9 rounded-xl p-0"
+            >
+              <ArrowUp className="size-4" />
+            </Button>
+          )}
+        </div>
+        <div className="mt-1.5 flex justify-between px-1 text-[11px] text-dim">
+          <span>
+            <Kbd>↵</Kbd> send · <Kbd>⇧↵</Kbd> new line
+          </span>
+          <span>The model has no tools: it cannot read your files or run anything.</span>
+        </div>
       </form>
       {preview && (
         <PreviewDialog

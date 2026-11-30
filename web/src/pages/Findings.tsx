@@ -5,10 +5,10 @@ import {
   Button,
   Code,
   Empty,
+  LoadingPage,
   PageHeader,
   SEVERITIES,
   SeverityBadge,
-  Spinner,
   StatusText,
   cx,
   inputClass,
@@ -25,7 +25,7 @@ function EvidenceBlock({ evidence }: { evidence: Evidence }) {
       return <Code text={evidence.quote} startLine={evidence.start_line} path={evidence.path} />;
     case "dependency":
       return (
-        <div className="rounded-md border border-line bg-ink-950 px-3 py-2 font-mono text-[12.5px]">
+        <div className="rounded-lg border border-line bg-ink-925 px-3 py-2 font-mono text-[12.5px]">
           {evidence.package} {evidence.version} <span className="text-dim">({evidence.ecosystem})</span>
           <div className="text-muted">
             {evidence.advisory_id} · {evidence.advisory_source} · {evidence.manifest_path}
@@ -34,8 +34,8 @@ function EvidenceBlock({ evidence }: { evidence: Evidence }) {
       );
     case "absence":
       return (
-        <div className="rounded-md border border-dashed border-amber-400/30 px-3 py-2 text-[12.5px]">
-          <span className="text-amber-200">Not found:</span> {evidence.control}
+        <div className="rounded-md border border-dashed border-[#f5c451]/30 px-3 py-2 text-[12.5px]">
+          <span className="text-[#f7d687]">Not found:</span> {evidence.control}
           <ul className="mt-1 list-disc pl-5 text-muted">
             {evidence.searched.map((item) => (
               <li key={item}>{item}</li>
@@ -85,14 +85,14 @@ function Detail({ finding, shortId, onClose }: { finding: Finding; shortId?: str
 
         <div className="space-y-5 px-5 py-4">
           {finding.risk_acceptance && (
-            <p className="rounded-md border border-line bg-ink-950/60 px-3 py-2 text-[12.5px] text-muted">
+            <p className="rounded-lg border border-line bg-ink-925/60 px-3 py-2 text-[12.5px] text-muted">
               <span className="font-medium text-fg">Accepted risk</span> ({finding.risk_acceptance.scope},
               until {finding.risk_acceptance.expires_at?.slice(0, 10) ?? "revoked"}):{" "}
               {finding.risk_acceptance.reason}
             </p>
           )}
           {finding.verification_status === "needs_review" && (
-            <p className="rounded-md border border-amber-400/25 bg-amber-400/5 px-3 py-2 text-[12.5px] text-amber-100">
+            <p className="rounded-md border border-[#f5c451]/25 bg-[#f5c451]/[0.05] px-3 py-2 text-[12.5px] text-[#f7e2ae]">
               Unconfirmed: this is a hypothesis that needs a human look. It can ask for review; it can never
               block a release on its own.
             </p>
@@ -114,7 +114,10 @@ function Detail({ finding, shortId, onClose }: { finding: Finding; shortId?: str
             <section>
               <div className="mb-2 flex items-center justify-between">
                 <h3 className="text-[12px] font-semibold uppercase tracking-wide text-dim">How to fix it</h3>
-                <div role="tablist" className="flex rounded-md bg-ink-950 p-0.5 text-[12px]">
+                <div
+                  role="tablist"
+                  className="flex rounded-lg bg-ink-925 p-0.5 ring-1 ring-line ring-inset text-[12px]"
+                >
                   {(["beginner", "professional"] as const).map((value) => (
                     <button
                       key={value}
@@ -195,7 +198,8 @@ export function Findings() {
     return ids;
   }, [ordered]);
 
-  if (!report) return loading ? <Spinner /> : <Empty title="No audit selected">Run an audit first.</Empty>;
+  if (!report)
+    return loading ? <LoadingPage /> : <Empty title="No audit selected">Run an audit first.</Empty>;
 
   const needle = query.trim().toLowerCase();
   const shown = ordered.filter(
@@ -209,7 +213,11 @@ export function Findings() {
 
   return (
     <>
-      <PageHeader title="Findings" subtitle={`${shown.length} of ${report.findings.length} shown`} />
+      <PageHeader
+        eyebrow="Operate"
+        title="Findings"
+        subtitle={`${shown.length} of ${report.findings.length} shown`}
+      />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-2 size-4 text-dim" />
@@ -252,7 +260,7 @@ export function Findings() {
       {shown.length === 0 ? (
         <Empty title="Nothing matches these filters" />
       ) : (
-        <div className="overflow-hidden rounded-lg border border-line bg-ink-900">
+        <div className="panel overflow-hidden">
           <table className="w-full table-fixed text-left">
             <thead className="text-[12px] text-dim">
               <tr className="border-b border-line">

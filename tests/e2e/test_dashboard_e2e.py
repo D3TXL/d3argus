@@ -5,6 +5,7 @@ in their own job with Playwright's Chromium; locally an installed Chrome is used
 """
 
 import os
+import re
 import secrets
 import threading
 import time
@@ -20,8 +21,9 @@ from d3argus.api.app import Settings, create_app
 from d3argus.api.server import bind
 from d3argus.appdirs import resolve_app_dirs
 from d3argus.providers.keys import KeyStore
+from d3argus.providers.lmstudio import LMStudio
 from d3argus.providers.ollama import Ollama
-from tests.dashboard import ScriptedChat, fake_ollama_transport
+from tests.dashboard import FakeLms, FakeStudio, ScriptedChat, fake_ollama_transport
 from tests.fakes import Hit
 from tests.helpers import write
 from tests.integration.test_dashboard import fake_runner
@@ -58,6 +60,7 @@ def server() -> Iterator[Running]:
     port = sock.getsockname()[1]
     token = secrets.token_urlsafe(32)
     chat = ScriptedChat("ollama", reply=REPLY)
+    studio = FakeStudio()
     hits = [Hit("app.py", 1), Hit("app.py", 2, rule=XSS)]
     settings = Settings(
         dirs=resolve_app_dirs(),
@@ -66,6 +69,9 @@ def server() -> Iterator[Running]:
         keys=KeyStore(service="d3argus-e2e"),
         provider_factory=lambda name: chat,
         ollama_factory=lambda: Ollama("http://127.0.0.1:11434", fake_ollama_transport()),
+        lmstudio_factory=lambda: LMStudio(
+            "http://127.0.0.1:1234", studio.transport(), cli="/opt/lms", runner=FakeLms()
+        ),
         runner=fake_runner(hits),
     )
     server = uvicorn.Server(
@@ -191,3 +197,20 @@ def test_models_page_lists_and_downloads(page: Any, server: Running) -> None:
     page.get_by_role("button", name="Download").click()
     page.get_by_text("ready").wait_for()
     page.get_by_text("qwen2.5-coder:7b").first.wait_for()
+
+
+def test_live_operation_command_center_and_palette(page: Any, server: Running, repo: Path) -> None:
+    run_audit_from_the_interface(page, server, repo)
+    page.get_by_role("link", name="Audits").click()
+    page.get_by_text("Operations log").wait_for()  # the finished operation stays on screen
+    page.get_by_text("Cartographer").first.wait_for()
+    page.get_by_role("link", name="Command center").click()
+    page.get_by_text("Finding ladder").wait_for()
+    page.get_by_role("button", name=re.compile(r"^F1")).wait_for()
+    assert page.locator("canvas").count() == 1
+    page.keyboard.press("Control+k")
+    page.get_by_role("dialog", name="Command palette").wait_for()
+    page.keyboard.type("models")
+    page.keyboard.press("Enter")
+    page.get_by_text("On this computer", exact=True).wait_for()
+    page.get_by_text("Qwen3 30B A3B Instruct 2507").wait_for()  # LM Studio, from the fake server

@@ -13,7 +13,7 @@ export function AuditPicker() {
         value={scanId ?? ""}
         onChange={(event) => select(event.target.value)}
         className={cx(
-          "h-8 max-w-80 rounded-md border border-line bg-ink-900 px-2 text-[13px] text-fg",
+          "h-7 max-w-80 rounded-lg border border-line-strong bg-ink-900 px-2 text-[12.5px] text-fg",
           "focus:border-accent/60 focus:outline-none",
         )}
       >

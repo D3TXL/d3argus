@@ -1,8 +1,200 @@
-import { Download, ExternalLink, HardDrive, KeyRound, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
-import { api, stream, type KeyState, type ModelsOverview } from "../api";
-import { Button, Card, ErrorNote, Field, PageHeader, Spinner, cx, inputClass } from "../components/ui";
+import {
+  Cpu,
+  Download,
+  ExternalLink,
+  HardDrive,
+  KeyRound,
+  MessagesSquare,
+  Power,
+  Trash2,
+} from "lucide-react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { api, stream, type KeyState, type ModelEntry, type ModelsOverview } from "../api";
+import { useToast } from "../components/Toaster";
+import {
+  Button,
+  Card,
+  ErrorNote,
+  Field,
+  LoadingPage,
+  PageHeader,
+  Spinner,
+  cx,
+  inputClass,
+} from "../components/ui";
 import { bytes } from "../format";
+import { navigate } from "../state";
+
+const MODEL_KEY = "d3argus.model";
+
+function openInChat(model: ModelEntry) {
+  localStorage.setItem(MODEL_KEY, `${model.provider}:${model.id}`);
+  navigate("chat");
+}
+
+function Runtime({ on, label }: { on: boolean; label: string }) {
+  return (
+    <span
+      className={cx(
+        "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-mono text-[10.5px] font-medium ring-1 ring-inset",
+        on ? "bg-signal/10 text-signal ring-signal/30" : "bg-ink-800 text-dim ring-line-strong",
+      )}
+    >
+      <span
+        className={cx(
+          "size-1.5 rounded-full",
+          on ? "bg-signal shadow-[0_0_6px_var(--color-signal)]" : "bg-dim",
+        )}
+      />
+      {label}
+    </span>
+  );
+}
+
+function ModelRow({ model, actions }: { model: ModelEntry; actions: ReactNode }) {
+  return (
+    <li className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-ink-850/60">
+      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-ink-850 text-muted">
+        <Cpu className="size-4" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <span className="truncate font-medium">{model.name}</span>
+          {model.loaded && (
+            <span className="rounded bg-signal/12 px-1.5 font-mono text-[10px] font-semibold tracking-[0.06em] text-signal">
+              IN MEMORY
+            </span>
+          )}
+        </div>
+        <div className="truncate font-mono text-[11px] text-dim">
+          {[model.name !== model.id ? model.id : null, model.details, bytes(model.size_bytes)]
+            .filter(Boolean)
+            .join(" · ")}
+        </div>
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5">{actions}</div>
+    </li>
+  );
+}
+
+function LMStudio({ overview, reload }: { overview: ModelsOverview; reload: () => Promise<void> }) {
+  const studio = overview.lmstudio;
+  const toast = useToast();
+  const [starting, setStarting] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  async function startServer() {
+    setStarting(true);
+    try {
+      await api("POST", "/api/models/lmstudio/server");
+      toast({ title: "LM Studio server started", body: "Listening on 127.0.0.1 only.", tone: "success" });
+      await reload();
+    } catch (err) {
+      toast({
+        title: "LM Studio did not start",
+        body: err instanceof Error ? err.message : String(err),
+        tone: "error",
+      });
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  async function unload(model: ModelEntry) {
+    setBusy(model.id);
+    try {
+      await api("POST", "/api/models/lmstudio/unload", { model: model.id });
+      toast({ title: `${model.name} unloaded`, body: "Its memory is free again.", tone: "success" });
+      await reload();
+    } catch (err) {
+      toast({
+        title: "Could not unload",
+        body: err instanceof Error ? err.message : String(err),
+        tone: "error",
+      });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <Card
+      title="LM Studio"
+      icon={<HardDrive />}
+      action={
+        <Runtime
+          on={studio.running}
+          label={studio.running ? "server on 127.0.0.1" : studio.installed ? "server off" : "not installed"}
+        />
+      }
+      padded={false}
+    >
+      {!studio.installed ? (
+        <div className="px-4 py-4">
+          <p className="font-medium">LM Studio is not installed.</p>
+          <p className="mt-1 max-w-2xl text-muted">
+            LM Studio runs models such as Qwen, Llama and Mistral on your Mac with Apple's MLX. d3argus lists
+            the models you download there and never installs anything itself.
+          </p>
+          <a
+            href="https://lmstudio.ai"
+            target="_blank"
+            rel="noreferrer noopener"
+            className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg bg-ink-800 px-3 text-[13px] ring-1 ring-line-strong ring-inset hover:bg-ink-750"
+          >
+            Get LM Studio <ExternalLink className="size-3.5" />
+          </a>
+        </div>
+      ) : (
+        <>
+          {!studio.running && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-[#f5c451]/[0.04] px-4 py-3">
+              <p className="text-[12.5px] text-muted">
+                The server is off. Your models are listed from disk; start the server to chat with them. It is
+                bound to 127.0.0.1, never to the network.
+              </p>
+              <Button variant="signal" onClick={() => void startServer()} disabled={starting}>
+                {starting ? <Spinner /> : <Power className="size-4" />} Start server
+              </Button>
+            </div>
+          )}
+          {studio.models.length === 0 ? (
+            <p className="px-4 py-4 text-muted">No language models downloaded in LM Studio yet.</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {studio.models.map((model) => (
+                <ModelRow
+                  key={model.id}
+                  model={model}
+                  actions={
+                    <>
+                      {model.loaded && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={busy === model.id}
+                          onClick={() => void unload(model)}
+                        >
+                          {busy === model.id ? <Spinner /> : "Unload"}
+                        </Button>
+                      )}
+                      <Button size="sm" disabled={!studio.running} onClick={() => openInChat(model)}>
+                        <MessagesSquare className="size-3.5" /> Use in chat
+                      </Button>
+                    </>
+                  }
+                />
+              ))}
+            </ul>
+          )}
+          <p className="border-t border-line px-4 py-2.5 text-[11.5px] text-dim">
+            A model is loaded on first use with a context window sized to the audit, so the whole report fits.
+          </p>
+        </>
+      )}
+    </Card>
+  );
+}
 
 // Examples only: the Ollama library changes over time, and any model name it knows can be typed.
 const EXAMPLES = ["llama3.2:3b", "qwen2.5-coder:7b", "mistral:7b", "gemma2:9b"];
@@ -52,13 +244,7 @@ function LocalModels({ overview, reload }: { overview: ModelsOverview; reload: (
 
   if (!ollama.running) {
     return (
-      <Card
-        title={
-          <span className="flex items-center gap-2">
-            <HardDrive className="size-4 text-dim" /> Local models
-          </span>
-        }
-      >
+      <Card title="Ollama" icon={<HardDrive />} action={<Runtime on={false} label="not running" />}>
         <p className="font-medium">Ollama is not running on this computer.</p>
         <p className="mt-1 max-w-2xl text-muted">
           Local models run entirely on your machine: nothing from your audits leaves it. Install Ollama, start
@@ -69,7 +255,7 @@ function LocalModels({ overview, reload }: { overview: ModelsOverview; reload: (
             href="https://ollama.com/download"
             target="_blank"
             rel="noreferrer noopener"
-            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-ink-800 px-3 text-[13px] ring-1 ring-inset ring-line hover:bg-ink-700"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-ink-800 px-3 text-[13px] ring-1 ring-line-strong ring-inset hover:bg-ink-750"
           >
             Get Ollama <ExternalLink className="size-3.5" />
           </a>
@@ -82,12 +268,9 @@ function LocalModels({ overview, reload }: { overview: ModelsOverview; reload: (
   const percent = pull?.total ? Math.round(((pull.completed ?? 0) / pull.total) * 100) : null;
   return (
     <Card
-      title={
-        <span className="flex items-center gap-2">
-          <HardDrive className="size-4 text-dim" /> Local models
-        </span>
-      }
-      action={<span className="text-[12px] text-dim">Ollama {ollama.version}</span>}
+      title="Ollama"
+      icon={<HardDrive />}
+      action={<Runtime on label={`v${ollama.version ?? "?"} · 127.0.0.1`} />}
       padded={false}
     >
       {ollama.models.length === 0 ? (
@@ -95,22 +278,25 @@ function LocalModels({ overview, reload }: { overview: ModelsOverview; reload: (
       ) : (
         <ul className="divide-y divide-line">
           {ollama.models.map((m) => (
-            <li key={m.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
-              <span>
-                <span className="font-mono">{m.id}</span>
-                <span className="block text-[12px] text-dim">
-                  {[m.details, bytes(m.size_bytes)].filter(Boolean).join(" · ")}
-                </span>
-              </span>
-              <Button
-                size="sm"
-                variant="ghost"
-                aria-label={`Remove ${m.id}`}
-                onClick={() => void remove(m.id)}
-              >
-                <Trash2 className="size-3.5" />
-              </Button>
-            </li>
+            <ModelRow
+              key={m.id}
+              model={m}
+              actions={
+                <>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Remove ${m.id}`}
+                    onClick={() => void remove(m.id)}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </Button>
+                  <Button size="sm" onClick={() => openInChat(m)}>
+                    <MessagesSquare className="size-3.5" /> Use in chat
+                  </Button>
+                </>
+              }
+            />
           ))}
         </ul>
       )}
@@ -148,19 +334,19 @@ function LocalModels({ overview, reload }: { overview: ModelsOverview; reload: (
               key={example}
               type="button"
               onClick={() => setName(example)}
-              className="rounded bg-ink-800 px-2 py-0.5 font-mono text-[11.5px] text-muted hover:text-fg"
+              className="rounded-md bg-ink-800 px-2 py-0.5 font-mono text-[11.5px] text-muted ring-1 ring-line ring-inset hover:text-fg"
             >
               {example}
             </button>
           ))}
         </div>
         {pull && (
-          <div aria-live="polite" className="rounded-md border border-line bg-ink-950/50 p-3 text-[12.5px]">
+          <div aria-live="polite" className="rounded-lg border border-line bg-ink-925 p-3 text-[12.5px]">
             <div className="flex justify-between">
               <span className="font-mono">{pull.model}</span>
               <span
                 className={cx(
-                  pull.error ? "text-red-300" : pull.status === "success" ? "text-emerald-300" : "text-muted",
+                  pull.error ? "text-[#ff8ea2]" : pull.status === "success" ? "text-signal" : "text-muted",
                 )}
               >
                 {pull.error ?? (pull.status === "success" ? "ready" : pull.status)}
@@ -170,7 +356,7 @@ function LocalModels({ overview, reload }: { overview: ModelsOverview; reload: (
             {percent !== null && !pull.error && (
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-ink-800">
                 <div
-                  className="h-full rounded-full bg-accent transition-[width]"
+                  className="h-full rounded-full bg-gradient-to-r from-accent to-signal transition-[width]"
                   style={{ width: `${percent}%` }}
                 />
               </div>
@@ -226,15 +412,13 @@ function CloudProvider({
 
   return (
     <Card
-      title={
-        <span className="flex items-center gap-2">
-          <KeyRound className="size-4 text-dim" /> {label}
-        </span>
-      }
+      title={label}
+      icon={<KeyRound />}
+      action={<Runtime on={state.configured} label={state.configured ? "key set" : "no key"} />}
     >
       <p className="text-[12.5px]">
         {state.configured ? (
-          <span className="text-emerald-300">
+          <span className="text-signal">
             Key set{" "}
             {state.source === "keychain" ? `in ${keychain ?? "the keychain"}` : "from the environment"} · ••••
             {state.hint}
@@ -243,6 +427,21 @@ function CloudProvider({
           <span className="text-muted">No key set.</span>
         )}
       </p>
+      {!state.configured && (
+        <p className="mt-1.5 text-[12px] leading-relaxed text-dim">
+          {name === "anthropic" ? (
+            <>
+              Needs an API key from the Anthropic Console (console.anthropic.com → API keys), billed per use.
+              A chat subscription, or signing in to Anthropic's own apps, does not include API access.
+            </>
+          ) : (
+            <>
+              Needs an API key from the OpenAI platform (platform.openai.com → API keys), billed per use. A
+              ChatGPT subscription does not include API access.
+            </>
+          )}
+        </p>
+      )}
       <form
         className="mt-3 flex gap-2"
         onSubmit={(event) => {
@@ -270,7 +469,7 @@ function CloudProvider({
         )}
       </form>
       {!keychain && (
-        <p className="mt-2 text-[12px] text-amber-200">
+        <p className="mt-2 text-[12px] text-[#f7d687]">
           No keychain is available here. Set {name === "anthropic" ? "ANTHROPIC_API_KEY" : "OPENAI_API_KEY"}{" "}
           in the environment instead.
         </p>
@@ -301,16 +500,25 @@ export function Models() {
   return (
     <>
       <PageHeader
+        eyebrow="Assist"
         title="Models"
-        subtitle="Models answer questions in Chat. Local models keep everything on this computer; cloud models receive what the preview shows."
+        subtitle="Models answer questions in Chat. Local models keep everything on this computer; cloud models receive only what the preview shows."
+        actions={<Button onClick={() => void reload()}>Refresh</Button>}
       />
       {error && <ErrorNote>{error}</ErrorNote>}
       {!overview ? (
-        <Spinner />
+        <LoadingPage />
       ) : (
-        <div className="space-y-4">
-          <LocalModels overview={overview} reload={reload} />
-          <div className="grid gap-4 md:grid-cols-2">
+        <div className="space-y-5">
+          <div className="font-mono text-[10.5px] tracking-[0.14em] text-dim uppercase">On this computer</div>
+          <div className="grid gap-5 xl:grid-cols-2">
+            <LMStudio overview={overview} reload={reload} />
+            <LocalModels overview={overview} reload={reload} />
+          </div>
+          <div className="pt-2 font-mono text-[10.5px] tracking-[0.14em] text-dim uppercase">
+            Cloud · needs an API key
+          </div>
+          <div className="grid gap-5 md:grid-cols-2">
             <CloudProvider
               name="anthropic"
               label="Anthropic"
