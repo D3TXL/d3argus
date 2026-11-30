@@ -1,0 +1,287 @@
+"""Command-line interface. A thin layer: parsing, confirmation and rendering only."""
+
+import os
+import platform
+import sys
+from enum import StrEnum
+from pathlib import Path
+from typing import Annotated
+
+import typer
+from rich import box
+from rich.table import Table
+from rich.text import Text
+
+from d3argus import __version__
+from d3argus.appdirs import ensure_private_dir, resolve_app_dirs
+from d3argus.cli.render import make_console, render_manifest
+from d3argus.config.loader import LoadedConfig, load_user_config
+from d3argus.config.template import USER_CONFIG_TEMPLATE
+from d3argus.errors import ConfigError, D3argusError, ScopeError
+from d3argus.exitcodes import ExitCode
+from d3argus.process import run_probe
+from d3argus.text import safe_text
+from d3argus.workspace.fsio import PosixBackend, default_backend
+from d3argus.workspace.root import validate_root
+from d3argus.workspace.walker import build_manifest
+
+out = make_console()
+err = make_console(stderr=True)
+
+app = typer.Typer(
+    name="d3argus",
+    help="Evidence-first security audits for your codebase.",
+    add_completion=False,
+    no_args_is_help=True,
+    pretty_exceptions_enable=False,
+    context_settings={"help_option_names": ["-h", "--help"]},
+)
+
+
+class OutputFormat(StrEnum):
+    TEXT = "text"
+    JSON = "json"
+
+
+ConfigOption = Annotated[
+    Path | None,
+    typer.Option("--config", "-c", help="Configuration file to use instead of the user default."),
+]
+
+
+def _version_callback(value: bool) -> None:
+    if value:
+        out.print(f"d3argus {__version__}")
+        raise typer.Exit
+
+
+@app.callback()
+def _root(
+    _version: Annotated[
+        bool,
+        typer.Option("--version", callback=_version_callback, is_eager=True, help="Show version."),
+    ] = False,
+) -> None:
+    """Evidence-first security audits for your codebase."""
+
+
+@app.command()
+def version() -> None:
+    """Show the d3argus version."""
+    out.print(f"d3argus {__version__}")
+
+
+# --- doctor --------------------------------------------------------------------------------------
+
+_TOOLS: list[tuple[str, list[str], dict[str, str]]] = [
+    ("gitleaks", ["gitleaks", "version"], {}),
+    ("osv-scanner", ["osv-scanner", "--version"], {}),
+    ("trivy", ["trivy", "--version"], {}),
+    ("opengrep", ["opengrep", "--version"], {}),
+    (
+        "semgrep",
+        ["semgrep", "--version"],
+        {"SEMGREP_ENABLE_VERSION_CHECK": "0", "SEMGREP_SEND_METRICS": "off"},
+    ),
+]
+
+
+def _status(text: str, style: str) -> Text:
+    return Text(text, style=style)
+
+
+@app.command()
+def doctor(config: ConfigOption = None) -> None:
+    """Check the environment d3argus runs in."""
+    dirs = resolve_app_dirs()
+    table = Table(box=box.SIMPLE_HEAD, show_edge=False, pad_edge=False, header_style="bold")
+    table.add_column("Check")
+    table.add_column("Status")
+    table.add_column("Details", overflow="fold")
+    failed = False
+
+    py = sys.version_info
+    table.add_row("Python", _status("ok", "green"), f"{py.major}.{py.minor}.{py.micro}")
+    table.add_row("Platform", _status("ok", "green"), platform.platform(terse=True))
+    isolation = (
+        "descriptor-relative reads with O_NOFOLLOW"
+        if isinstance(default_backend(), PosixBackend)
+        else "path-based fallback (see threat model, T-02)"
+    )
+    table.add_row("File isolation", _status("ok", "green"), isolation)
+
+    try:
+        loaded = load_user_config(config, dirs)
+        source = str(loaded.source) if loaded.source else "built-in defaults"
+        table.add_row("Configuration", _status("ok", "green"), Text(safe_text(source)))
+    except ConfigError as exc:
+        failed = True
+        table.add_row("Configuration", _status("error", "red"), Text(safe_text(str(exc))))
+
+    if dirs.data_dir.is_dir():
+        mode = dirs.data_dir.stat().st_mode & 0o777
+        private = os.name != "posix" or not mode & 0o077
+        status = _status("ok", "green") if private else _status("warn", "yellow")
+        detail = f"{dirs.data_dir} ({oct(mode)})" if os.name == "posix" else str(dirs.data_dir)
+        table.add_row("Data directory", status, Text(safe_text(detail)))
+    else:
+        table.add_row(
+            "Data directory",
+            _status("info", "cyan"),
+            Text(f"{safe_text(str(dirs.data_dir))} (not created yet; run d3argus init)"),
+        )
+
+    git = run_probe(
+        ["git", "--version"],
+        extra_env={"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull},
+    )
+    if git is None:
+        table.add_row("git", _status("missing", "yellow"), "needed for history scanning")
+    else:
+        table.add_row("git", _status("ok", "green"), Text(safe_text(git.first_line)))
+
+    for name, argv, env in _TOOLS:
+        probe = run_probe(argv, extra_env=env)
+        if probe is None:
+            table.add_row(name, _status("not installed", "dim"), "not used by this version yet")
+        else:
+            detail = probe.first_line or "installed (version unknown)"
+            table.add_row(name, _status("found", "green"), Text(safe_text(detail)))
+
+    out.print(table)
+    if failed:
+        raise typer.Exit(ExitCode.CONFIG_ERROR)
+
+
+# --- init ----------------------------------------------------------------------------------------
+
+
+def _write_private(path: Path, content: str, *, overwrite: bool) -> None:
+    flags = os.O_WRONLY | os.O_CREAT | (os.O_TRUNC if overwrite else os.O_EXCL)
+    flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+    fd = os.open(path, flags, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(content)
+
+
+@app.command()
+def init(
+    force: Annotated[
+        bool, typer.Option("--force", help="Overwrite an existing configuration file.")
+    ] = False,
+) -> None:
+    """Create the user configuration file and private data directory."""
+    dirs = resolve_app_dirs()
+    ensure_private_dir(dirs.config_dir)
+    ensure_private_dir(dirs.data_dir)
+    target = dirs.config_file
+    if target.exists() and not force:
+        out.print(Text(f"Configuration already exists: {safe_text(str(target))}"))
+        out.print("Use --force to replace it with the defaults.")
+        return
+    _write_private(target, USER_CONFIG_TEMPLATE, overwrite=force)
+    out.print(Text(f"Wrote {safe_text(str(target))}"))
+    out.print(Text(f"Data directory: {safe_text(str(dirs.data_dir))}"))
+
+
+# --- scan ----------------------------------------------------------------------------------------
+
+
+def _confirm_authorization(root: Path, authorized: bool) -> None:
+    if authorized:
+        return
+    if not sys.stdin.isatty():
+        raise ScopeError(
+            "audit authorization was not confirmed; pass --authorized in non-interactive runs",
+        )
+    prompt = f"Do you have permission to audit {safe_text(str(root))}?"
+    if not typer.confirm(prompt, default=False):
+        raise ScopeError("audit authorization was not confirmed")
+
+
+def _check_output_path(path: Path, root: Path) -> Path:
+    target = path.expanduser().resolve()
+    if target.is_relative_to(root):
+        raise ScopeError("refusing to write inside the audited repository; it is read-only")
+    return target
+
+
+@app.command()
+def scan(
+    path: Annotated[Path, typer.Argument(help="Repository or directory to audit.")],
+    dry_run: Annotated[
+        bool,
+        typer.Option("--dry-run", help="Show what would be analyzed. Nothing is copied or sent."),
+    ] = False,
+    authorized: Annotated[
+        bool,
+        typer.Option("--authorized", help="Confirm you are allowed to audit this code."),
+    ] = False,
+    config: ConfigOption = None,
+    output_format: Annotated[
+        OutputFormat, typer.Option("--format", "-f", help="Output format.")
+    ] = OutputFormat.TEXT,
+    manifest_out: Annotated[
+        Path | None,
+        typer.Option("--manifest-out", help="Also write the manifest as JSON to this file."),
+    ] = None,
+) -> None:
+    """Audit a local repository."""
+    if not dry_run:
+        raise ScopeError(
+            "only --dry-run is available in this version; analysis stages ship in the next "
+            "releases (see ROADMAP.md)",
+        )
+    loaded: LoadedConfig = load_user_config(config, resolve_app_dirs())
+    root = validate_root(path)
+    target = _check_output_path(manifest_out, root) if manifest_out else None
+    _confirm_authorization(root, authorized)
+
+    manifest = build_manifest(root, loaded.config.scope)
+    document = manifest.model_dump_json(indent=2)
+    if target is not None:
+        _write_private(target, document + "\n", overwrite=True)
+    if output_format is OutputFormat.JSON:
+        sys.stdout.write(document + "\n")
+    else:
+        render_manifest(out, manifest)
+        if target is not None:
+            out.print(Text(f"\nManifest written to {safe_text(str(target))}"))
+    if manifest.truncated:
+        raise typer.Exit(ExitCode.INCOMPLETE)
+
+
+# --- entry point ---------------------------------------------------------------------------------
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run the CLI and map every outcome to a documented exit code."""
+    try:
+        result = app(args=argv, prog_name="d3argus", standalone_mode=False)
+    except typer.TyperException as exc:  # usage errors: unknown option, missing argument, ...
+        show = getattr(exc, "show", None)
+        if callable(show):
+            show()
+        else:  # pragma: no cover - every current subclass implements show()
+            err.print(Text(f"error: {safe_text(exc.format_message())}", style="red"))
+        return ExitCode.CONFIG_ERROR
+    except typer.Abort:
+        err.print("Interrupted.")
+        return ExitCode.INTERRUPTED
+    except D3argusError as exc:
+        err.print(Text(f"error: {safe_text(str(exc))}", style="red"))
+        return exc.exit_code
+    except KeyboardInterrupt:
+        err.print("Interrupted.")
+        return ExitCode.INTERRUPTED
+    except Exception as exc:  # last-resort mapping to a documented exit code
+        if os.environ.get("D3ARGUS_DEBUG") == "1":
+            raise
+        err.print(
+            Text(
+                f"internal error: {type(exc).__name__}. Re-run with D3ARGUS_DEBUG=1 for details.",
+                style="red",
+            ),
+        )
+        return ExitCode.EXECUTION_ERROR
+    return result if isinstance(result, int) else ExitCode.OK
