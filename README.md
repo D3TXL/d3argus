@@ -9,7 +9,8 @@
 <br>
 <br>
 
-[![Status](https://img.shields.io/badge/status-design_phase-F59E0B?style=flat-square)](ROADMAP.md)
+[![CI](https://img.shields.io/github/actions/workflow/status/D3TXL/d3argus/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/D3TXL/d3argus/actions/workflows/ci.yml)
+[![Status](https://img.shields.io/badge/status-pre--alpha-F59E0B?style=flat-square)](ROADMAP.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-10B981?style=flat-square)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.12%2B-3B82F6?style=flat-square&logo=python&logoColor=white)](docs/architecture/overview.md#technology-choices)
 [![Local-first](https://img.shields.io/badge/local--first-no_telemetry-8B5CF6?style=flat-square)](docs/architecture/privacy.md)
@@ -21,9 +22,8 @@
 <br>
 
 > [!IMPORTANT]
-> **d3argus is in its design phase. There is no runnable code yet.**
-> The architecture, threat model and roadmap are public so they can be challenged before they are built.
-> [Design feedback](https://github.com/D3TXL/d3argus/issues/new?template=design_feedback.yml) is the most useful contribution right now.
+> **d3argus is pre-alpha.** The secure foundation is in place: strict configuration, the finding schema, and an isolated, read-only view of the repository (`scan --dry-run`). Analysis stages are being built phase by phase; see the [roadmap](ROADMAP.md).
+> [Design feedback](https://github.com/D3TXL/d3argus/issues/new?template=design_feedback.yml) is very welcome.
 
 ## What it is
 
@@ -90,9 +90,21 @@ flowchart LR
 | **Honest about uncertainty** | Severity and confidence are separate. Unverifiable critical issues stay visible as *needs review*. Rejected findings keep their reasons. |
 | **Provider-independent** | Anthropic and OpenAI first, then Gemini and local models. Roles map to models in your config, and review diversity is reported, not assumed. |
 
+## Try it
+
+Requires Python 3.12 or later and [uv](https://docs.astral.sh/uv/).
+
+```console
+$ uv tool install git+https://github.com/D3TXL/d3argus
+$ d3argus doctor
+$ d3argus scan ./my-app --dry-run
+```
+
+The dry run shows exactly which files an audit would cover, which ones it would skip and why, the commit they came from, and a content hash of the whole set. It never reads outside the directory, never follows symbolic links, never runs git in your working copy, and sends nothing anywhere. See the [CLI reference](docs/cli.md) and [configuration](docs/configuration.md).
+
 ## Planned interface
 
-> These commands describe the target design. None of them exist yet.
+> These commands describe the target design and arrive with the [roadmap](ROADMAP.md).
 
 ```console
 $ d3argus scan ./my-app --dry-run                  # files, destinations and estimated cost; sends nothing
@@ -115,9 +127,9 @@ v1 targets JavaScript and TypeScript, Node.js, Next.js, React, Python, FastAPI, 
 
 | Phase | Scope | Status |
 | :---: | --- | --- |
-| 0 | Architecture and threat model | In review |
-| 1 | Secure foundation: config, schemas, workspace isolation, CLI | Next |
-| 2–3 | Deterministic scanning, context engine | Planned |
+| 0 | Architecture and threat model | Done |
+| 1 | Secure foundation: config, schemas, workspace isolation, CLI | Done |
+| 2–3 | Deterministic scanning, context engine | Next |
 | 4–5 | AI review: Blue, Red and Purple teams | Planned |
 | 6–7 | Remediation, release gate, Security Command Center | Planned |
 | 8–10 | Extended coverage, hardening and benchmark, release | Planned |
@@ -128,6 +140,8 @@ Each phase has explicit exit criteria. See the full [roadmap](ROADMAP.md).
 
 | Document | Contents |
 | --- | --- |
+| [CLI reference](docs/cli.md) | Commands, options and exit codes available today |
+| [Configuration](docs/configuration.md) | Files, keys, glob rules, and why repository config is untrusted |
 | [Architecture overview](docs/architecture/overview.md) | Components, audit lifecycle, repository layout, technology choices |
 | [AI review](docs/architecture/ai-review.md) | Roles, providers, budgets, prompt-injection posture |
 | [Verification](docs/architecture/verification.md) | Evidence, adjudication, CVSS, release gate, benchmark |

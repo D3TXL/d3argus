@@ -6,9 +6,9 @@ d3argus is built in phases. A phase closes only when its exit criteria are met, 
 
 | Phase | Name | Status |
 | :---: | --- | --- |
-| 0 | Architecture and threat model | **In review** |
-| 1 | Secure foundation | Next |
-| 2 | Deterministic scanning | Planned |
+| 0 | Architecture and threat model | Done |
+| 1 | Secure foundation | Done |
+| 2 | Deterministic scanning | **Next** |
 | 3 | Context engine | Planned |
 | 4 | AI review: Blue | Planned |
 | 5 | AI review: Red and Purple | Planned |
@@ -18,7 +18,7 @@ d3argus is built in phases. A phase closes only when its exit criteria are met, 
 | 9 | Hardening and benchmark | Planned |
 | 10 | Public release | Planned |
 
-**Current focus:** review of the [architecture](docs/architecture/overview.md), [threat model](docs/threat-model/auditor.md) and [ADRs](docs/adr/). Feedback is welcome through a [design feedback issue](https://github.com/D3TXL/d3argus/issues/new?template=design_feedback.yml).
+**Current focus:** Phase 2, deterministic scanning. Feedback on the [architecture](docs/architecture/overview.md), [threat model](docs/threat-model/auditor.md) and [ADRs](docs/adr/) is always welcome through a [design feedback issue](https://github.com/D3TXL/d3argus/issues/new?template=design_feedback.yml).
 
 ---
 
@@ -32,25 +32,35 @@ Design only, no implementation code.
 - [x] Privacy and verification design
 - [x] Scope, limitations and support matrix
 - [x] Initial ADRs
-- [ ] Design review and approval of proposed ADRs
+- [x] Design review and approval of proposed ADRs (ADR-0007 is settled in Phase 2)
 
-**Exit:** proposed ADRs accepted or revised; open decisions resolved.
+**Exit:** proposed ADRs accepted or revised; open decisions resolved. *Met on 2026-11-30.*
 
 ## Phase 1: Secure foundation
 
-Package scaffold with uv, Ruff, mypy (strict) and pytest. Configuration loader with strict schemas. Finding schema `v1` with JSON Schema export. SQLite storage and migrations. Workspace: scope validation, path canonicalization, symlink and hard-link policy, snapshot with hashes. CLI: `version`, `doctor`, `init`, `scan --dry-run`. Provider interface and a deterministic fake provider. CI on Linux, macOS and Windows.
+- [x] Package scaffold: uv, hatchling, Ruff, mypy in strict mode, pytest with branch coverage
+- [x] Strict configuration: a safe YAML subset (no tags, anchors, aliases, merge or duplicate keys), schemas that reject unknown keys and type coercion
+- [x] In-repository configuration treated as untrusted and not applied by default ([ADR-0008](docs/adr/0008-repository-configuration-is-untrusted.md))
+- [x] `finding/v1` schema with invariants, exported as [JSON Schema](schemas/finding-v1.schema.json) and checked for drift
+- [x] Workspace isolation: root validation, descriptor-relative reads with `O_NOFOLLOW`, identity checks against swaps, no symlink or submodule traversal, hard-link, FIFO and device handling, limits, manifests and lockfiles protected from exclusion
+- [x] Revision detection by reading `.git` directly, never by running git
+- [x] CLI: `version`, `doctor`, `init`, `scan --dry-run`, with [documented exit codes](docs/cli.md#exit-codes) and terminal-safe output
+- [x] Provider interface, normalized errors, scripted fake provider and a contract suite for future adapters
+- [x] CI on Linux, macOS and Windows with Python 3.12 and 3.13, dependency audit, secret scan and build smoke test; actions pinned by commit SHA
+
+Changed during the phase: SQLite storage moved to Phase 2, where the first persisted data appears, instead of shipping unused code now.
 
 **Exit criteria**
 
-- `scan --dry-run` on fixture repositories produces a snapshot manifest listing files, hashes and every exclusion with its reason.
-- Security tests pass for path traversal, symlink escapes (file, directory, nested, relative), hard links, hostile file names and oversized files.
-- Configuration tests: unknown keys rejected, YAML tags rejected, in-repo configuration cannot relax policy.
-- Documented exit codes are implemented and tested.
-- CI is green on all three platforms with no provider API keys.
+- [x] `scan --dry-run` on fixture repositories produces a manifest listing files, hashes and every exclusion with its reason.
+- [x] Security tests pass for path traversal, symlink escapes (file, directory, relative, loops), swaps between inspection and open, hard links, FIFOs, sockets, unreadable files, hostile file names and oversized files.
+- [x] Configuration tests: unknown keys rejected, YAML tags and aliases rejected, in-repository configuration cannot relax policy.
+- [x] Documented exit codes are implemented and tested.
+- [x] CI is green on all three platforms with no provider API keys.
 
 ## Phase 2: Deterministic scanning
 
-Sandboxed tool runner (argument vectors only, minimal environment, timeouts, output caps). Adapters for Gitleaks, OSV-Scanner, the SAST engine chosen in [ADR-0007](docs/adr/0007-sast-engine-and-rule-licensing.md), and Trivy configuration scanning. History scanning on a sanitized clone. Normalization into findings, secret masking at rest, JSON report.
+Audit engine: persisted state machine, SQLite storage, snapshot copies with retention and purge. Sandboxed tool runner (argument vectors only, minimal environment, timeouts, output caps). Adapters for Gitleaks, OSV-Scanner, the SAST engine chosen in [ADR-0007](docs/adr/0007-sast-engine-and-rule-licensing.md), and Trivy configuration scanning. History scanning on a sanitized clone. Normalization into findings, secret masking at rest, JSON report.
 
 **Exit criteria**
 

@@ -88,7 +88,7 @@ flowchart TB
 | **Verification** | Deterministic evidence checks, independent review, deduplication, adjudication rules. | Accept a finding on model agreement alone. |
 | **Remediation** | Fix guidance in two depths, suggested diffs, task export for coding agents, re-verification after fixes. | Apply changes to the repository. |
 | **Reporting** | Markdown, HTML, JSON and SARIF rendered from stored data. | Emit untrusted content as executable markup. |
-| **Storage** | SQLite through SQLAlchemy, Alembic migrations, user-only file permissions. | Store detected secrets in plaintext. |
+| **Storage** | SQLite through SQLAlchemy, user-only file permissions; migrations once the schema first changes. Introduced in Phase 2 with the first persisted data. | Store detected secrets in plaintext. |
 
 The CLI and the local API are thin. Both call the same engine functions, so anything the dashboard can do is scriptable and testable without a browser.
 
@@ -142,7 +142,8 @@ d3argus/
 │   ├── cli/            # commands; thin layer over the engine
 │   ├── api/            # local HTTP API and SSE for the dashboard
 │   ├── engine/         # orchestrator, state machine, budgets, checkpoints
-│   ├── policy/         # scope, egress, execution and release-gate policies
+│   ├── config/         # strict YAML subset, configuration schemas and loading
+│   ├── policy/         # egress, execution and release-gate policies
 │   ├── workspace/      # snapshot, safe file access, safe git, hashing
 │   ├── context/        # inventory, framework detection, parsers, component graph
 │   ├── scanners/       # sandboxed runner and one adapter per tool
@@ -153,7 +154,8 @@ d3argus/
 │   ├── remediation/    # fix guidance, suggested diffs, agent task export
 │   ├── reporting/      # Markdown, HTML, JSON, SARIF
 │   ├── storage/        # database models and migrations
-│   └── schemas/        # versioned public schemas: findings, config, events
+│   ├── schemas/        # versioned public schemas: findings, config, events
+│   └── testing/        # test doubles such as the scripted fake provider
 ├── web/                # dashboard; built assets ship inside the Python wheel
 ├── rules/              # SAST rules written for this project (MIT)
 ├── tests/
@@ -162,7 +164,7 @@ d3argus/
 │   ├── security/       # traversal, symlinks, injection, redaction, egress
 │   └── fixtures/       # small sample apps; parsed, never executed
 ├── benchmarks/         # labeled corpus and scoring harness
-├── configs/            # default configuration and policies
+├── schemas/            # exported JSON Schemas, checked for drift in CI
 └── docs/
 ```
 

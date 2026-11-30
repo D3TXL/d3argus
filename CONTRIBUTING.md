@@ -1,6 +1,6 @@
 # Contributing to d3argus
 
-Thanks for your interest. d3argus is in its **design phase**: there is no runnable code yet. Right now, the most useful contribution is a critical read of the design.
+Thanks for your interest. d3argus is **pre-alpha**. The foundation exists; analysis stages are being built phase by phase. A critical read of the design is as valuable as code.
 
 ## Where help is most valuable
 
@@ -8,7 +8,29 @@ Thanks for your interest. d3argus is in its **design phase**: there is no runnab
 2. **Threats we missed.** Especially ways a hostile repository could influence the auditor. If you think you found an actual vulnerability, follow the [security policy](SECURITY.md) instead of opening an issue.
 3. **Test cases.** Small, realistic code samples of vulnerabilities, secure equivalents and false-positive traps for the supported stacks. These will seed the benchmark corpus.
 
-Code contributions open with Phase 1. This guide will grow with development setup and testing instructions at that point.
+## Development setup
+
+You need Python 3.12 or later and [uv](https://docs.astral.sh/uv/).
+
+```console
+$ git clone https://github.com/D3TXL/d3argus && cd d3argus
+$ uv sync                     # creates .venv with the locked dependencies
+$ uv run pre-commit install   # optional: ruff, gitleaks and basic hygiene on every commit
+```
+
+Run the same checks as CI before opening a pull request:
+
+```console
+$ uv run ruff format --check . && uv run ruff check .
+$ uv run mypy
+$ uv run pytest --cov
+```
+
+If you change a schema in `src/d3argus/schemas/`, regenerate the exported JSON Schema with
+`uv run python -m d3argus.schemas.export`; a test fails when the two drift apart.
+
+Tests that need POSIX semantics (symlinks, FIFOs, permissions) are marked `posix_only` and skip
+on Windows; the CI matrix covers Linux, macOS and Windows.
 
 ## Ground rules
 
@@ -25,7 +47,8 @@ Changes under these paths need a second review and must reference the relevant t
 
 | Path | Why |
 | --- | --- |
-| `src/d3argus/policy/` | Decides what is in scope, what runs and what leaves the machine |
+| `src/d3argus/config/` | Parses configuration, including untrusted in-repository files |
+| `src/d3argus/policy/` | Decides what runs and what leaves the machine |
 | `src/d3argus/workspace/` | Filesystem isolation from the audited repository |
 | `src/d3argus/redaction/` | Last line of defense for secrets before egress |
 | `src/d3argus/providers/` | The only code allowed to make network requests |

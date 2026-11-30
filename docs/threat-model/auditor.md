@@ -94,12 +94,34 @@ STRIDE category in brackets.
 | T-14 | TB5 | Dashboard exposed to the local network by mistake [I] | Non-loopback binding requires an explicit flag, prints a warning and forces authentication | |
 | T-15 | TB6 | Keys or results readable by other local users [I] | Keys in the OS keychain. Data directory `0700`, files `0600`. No plaintext secrets on disk. | Windows ACL behavior to be tested |
 | T-16 | ADV4 | Tampered scanner binary [E] | No automatic downloads. The install command pins versions and SHA-256 digests and verifies vendor signatures or provenance where published. Every report lists each tool's path and version. | Tools installed by the user from other sources are trusted as-is, and reported |
-| T-17 | TB1 | The audited repository relaxes auditor policy through an in-repo config file, e.g. "ignore `auth/`" [T] | In-repo config may only narrow scope or add context hints. It cannot disable scanners, lower thresholds or add destinations. Any in-repo config that was used is listed in the report. | |
+| T-17 | TB1 | The audited repository hides code or relaxes auditor policy through an in-repo config file, e.g. "exclude `backdoor/**`" [T] | In-repo config is reported but **not applied** unless the user opts in ([ADR-0008](../adr/0008-repository-configuration-is-untrusted.md)). It accepts only exclusions, can never remove manifests or lockfiles, change limits or add destinations, and any invalid content makes d3argus ignore the whole file. | Users who opt in trust the repository |
 | T-18 | A5 | A crashed or timed-out scanner is read as "clean" [T, R] | Every tool run has an explicit status. A failed required tool is a coverage gap, and coverage gaps drive INSUFFICIENT COVERAGE. | |
 | T-19 | A6 | Cost runaway through a large repository or retry loops [D] | Budget reservations before every request, bounded retries, fixed pipeline without agent loops | |
 | T-20 | ADV6 | Malicious pull request or compromised CI dependency [E] | Least-privilege workflow tokens, no secrets on `pull_request` runs, third-party actions pinned by commit SHA, dependency review, mandatory review of security-sensitive paths | |
 | T-21 | TB7 | Exported remediation tasks act as an injection vector for the coding agent that consumes them [T] | Tasks are framed as data derived from untrusted code, contain acceptance criteria rather than commands, and include no executable instructions | Depends on the consuming agent |
 | T-22 | TB7 | Shared reports leak vulnerability details or code [I] | Secrets always masked; option to omit code excerpts; reports marked confidential by default | |
+
+## Implementation status
+
+Mitigations that exist in code today, with the tests that hold them in place. Everything else in
+the table above is design, not yet implemented.
+
+| Threat | Implemented in | Tests |
+| --- | --- | --- |
+| T-02 symlink escape | `workspace/fsio.py`, `workspace/walker.py` | `tests/security/test_walker_isolation.py` |
+| T-02 swap between inspection and open | descriptor-relative opens with `O_NOFOLLOW` and identity checks | `test_file_swapped_for_symlink_after_inspection_is_not_read`, `test_directory_swapped_for_symlink_is_not_traversed`, path-backend variants |
+| T-03 hard links | `walker.py` (checked on `lstat` and on the open descriptor) | `test_hardlink_to_file_outside_root_is_skipped` |
+| T-04 path traversal | `relpath.py`, schema path types | `tests/unit/test_relpath.py` (property-based) |
+| T-05 git configuration | revision read from `.git` files, git never executed in the working copy | `tests/unit/test_gitmeta.py` |
+| T-08 resource exhaustion | file, size, depth and recording limits; FIFOs never opened | `tests/unit/test_walker_scope.py`, `test_fifo_is_never_opened` |
+| T-12 terminal escapes | `text.py`, Rich markup disabled | `tests/unit/test_text.py` (property-based), `test_untrusted_names_cannot_inject_terminal_sequences` |
+| T-15 local permissions | `appdirs.py`, `cli/app.py` (`0700` directories, `0600` files) | `test_init_creates_private_configuration` |
+| T-17 repository configuration | `config/yamlsafe.py`, `walker.py` | `tests/security/test_repository_config.py`, `tests/security/test_config_attacks.py` |
+| T-20 project supply chain | `.github/workflows/ci.yml`: read-only token, no secrets, actions pinned by SHA, checksum-verified gitleaks, pip-audit | CI |
+
+On Windows, the path-based fallback cannot open intermediate directories relative to a verified
+handle, so a narrow race remains between checking a directory and listing it. File contents are
+still verified against the inspected entry after opening.
 
 ## Open questions
 

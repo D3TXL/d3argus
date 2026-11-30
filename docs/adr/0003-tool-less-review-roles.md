@@ -1,6 +1,6 @@
 # ADR-0003: Review roles are tool-less model calls
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-11-30
 
 ## Context

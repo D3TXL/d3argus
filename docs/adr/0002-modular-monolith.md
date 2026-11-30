@@ -1,6 +1,6 @@
 # ADR-0002: Modular monolith with one engine for every interface
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-11-30
 
 ## Context

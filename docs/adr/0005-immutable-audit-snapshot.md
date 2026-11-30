@@ -1,6 +1,6 @@
 # ADR-0005: Audit an immutable snapshot, not the live working tree
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-11-30
 
 ## Context
