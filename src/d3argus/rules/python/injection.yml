@@ -1,0 +1,102 @@
+rules:
+  - id: d3a-python-subprocess-shell-true
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A command that is not a fixed string is run through a shell. If any part of it comes from
+      user input, an attacker can run their own commands on the server.
+    metadata:
+      title: Command built from a variable and run through a shell
+      category: injection
+      precision: high
+      cwe: ["CWE-78"]
+      owasp: ["A03:2021"]
+      remediation:
+        beginner: >-
+          Do not use shell=True. Pass the command as a list, for example
+          subprocess.run(["convert", filename, "out.png"]), so user input can never become a
+          separate command.
+        professional: >-
+          Use an argument vector without shell=True. If a shell is unavoidable, validate the input
+          against a strict allowlist and quote it with shlex.quote.
+    patterns:
+      - pattern: subprocess.$FUNC($CMD, ..., shell=True, ...)
+      - metavariable-regex:
+          metavariable: $FUNC
+          regex: ^(run|call|check_call|check_output|Popen)$
+      - pattern-not: subprocess.$FUNC("...", ..., shell=True, ...)
+      - pattern-not: subprocess.$FUNC(["...", ...], ..., shell=True, ...)
+
+  - id: d3a-python-os-system
+    languages: [python]
+    severity: ERROR
+    message: >-
+      os.system or os.popen runs a string through a shell. With a non-constant value this allows
+      command injection.
+    metadata:
+      title: Shell command built from a variable
+      category: injection
+      precision: high
+      cwe: ["CWE-78"]
+      owasp: ["A03:2021"]
+      remediation:
+        beginner: Use subprocess.run with a list of arguments instead of os.system.
+        professional: Replace with subprocess.run([...]) without a shell and validate inputs.
+    patterns:
+      - pattern-either:
+          - pattern: os.system($CMD)
+          - pattern: os.popen($CMD, ...)
+      - pattern-not: os.system("...")
+      - pattern-not: os.popen("...", ...)
+
+  - id: d3a-python-eval
+    languages: [python]
+    severity: ERROR
+    message: >-
+      eval or exec runs a value that is not a fixed string as Python code. If an attacker can
+      influence it, they can run arbitrary code.
+    metadata:
+      title: Dynamic code execution with eval or exec
+      category: injection
+      precision: high
+      cwe: ["CWE-95"]
+      owasp: ["A03:2021"]
+      remediation:
+        beginner: Never run text as code. For data, use json.loads or ast.literal_eval.
+        professional: >-
+          Remove eval/exec. Parse data with json or ast.literal_eval, and use explicit dispatch
+          tables instead of building code.
+    patterns:
+      - pattern-either:
+          - pattern: eval($X, ...)
+          - pattern: exec($X, ...)
+      - pattern-not: eval("...", ...)
+      - pattern-not: exec("...", ...)
+
+  - id: d3a-python-sql-string-building
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A SQL statement is built with string formatting and then executed. If the inserted value
+      comes from a request, this is SQL injection.
+    metadata:
+      title: SQL query built with string formatting
+      category: injection
+      precision: medium
+      cwe: ["CWE-89"]
+      owasp: ["A03:2021"]
+      remediation:
+        beginner: >-
+          Never put values into SQL with f-strings or +. Use placeholders, for example
+          cursor.execute("SELECT * FROM users WHERE id = %s", (user_id,)).
+        professional: >-
+          Use parameterized queries or the ORM's query builder. For identifiers that cannot be
+          parameterized, map them through an allowlist.
+    pattern-either:
+      - pattern: $DB.execute(f"...", ...)
+      - pattern: $DB.execute("..." % $X, ...)
+      - pattern: $DB.execute("..." + $X, ...)
+      - pattern: $DB.execute("...".format(...), ...)
+      - pattern: $DB.executemany(f"...", ...)
+      - pattern: sqlalchemy.text(f"...")
+      - pattern: text(f"...")

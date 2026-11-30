@@ -1,0 +1,54 @@
+rules:
+  - id: d3a-gha-script-injection
+    languages: [yaml]
+    severity: ERROR
+    message: >-
+      Text controlled by whoever opens an issue or pull request is pasted directly into a shell
+      script. A crafted title or branch name can run commands in your CI with its secrets.
+    metadata:
+      title: GitHub Actions script injection from event data
+      category: injection
+      precision: high
+      cwe: ["CWE-78"]
+      owasp: ["A03:2021"]
+      remediation:
+        beginner: >-
+          Pass the value through an environment variable instead, for example
+          env: { TITLE: "${{ github.event.issue.title }}" } and then use "$TITLE" in the script.
+        professional: >-
+          Move untrusted expressions into env and reference them as shell variables; never
+          interpolate ${{ }} expressions from event payloads into run blocks.
+    patterns:
+      - pattern-inside: |
+          steps: [...]
+      - pattern: |
+          run: $SCRIPT
+      - metavariable-regex:
+          metavariable: $SCRIPT
+          regex: '(?s).*\$\{\{\s*github\.(head_ref|event\.(issue\.(title|body)|pull_request\.(title|body|head\.ref|head\.label)|comment\.body|review\.body|review_comment\.body|discussion\.(title|body)|head_commit\.(message|author\.(email|name))|commits\[.*\]?\.?(message|author)))'
+
+  - id: d3a-gha-unpinned-action
+    languages: [yaml]
+    severity: INFO
+    message: >-
+      A third-party action is referenced by a tag or branch, which its owner can move to
+      different code at any time.
+    metadata:
+      title: Third-party GitHub Action not pinned to a commit
+      category: supply_chain
+      kind: hardening
+      precision: high
+      cwe: ["CWE-829"]
+      owasp: ["A08:2021"]
+      remediation:
+        beginner: Pin the action to a full commit SHA and keep the tag in a comment.
+        professional: Pin to a full-length commit SHA; let Dependabot propose updates.
+    patterns:
+      - pattern: |
+          uses: $ACTION
+      - metavariable-regex:
+          metavariable: $ACTION
+          regex: '^[^.\s][^@\s]*/[^@\s]+@(?![0-9a-f]{40}$)\S+$'
+      - metavariable-regex:
+          metavariable: $ACTION
+          regex: '^(?!docker://)(?!actions/)(?!github/)'

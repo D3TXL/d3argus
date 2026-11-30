@@ -1,0 +1,119 @@
+rules:
+  - id: d3a-js-eval
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      A value that is not a fixed string is executed as JavaScript. If an attacker can influence
+      it, they can run code in your server or in users' browsers.
+    metadata:
+      title: Dynamic code execution with eval or Function
+      category: injection
+      precision: high
+      cwe: ["CWE-95"]
+      owasp: ["A03:2021"]
+      remediation:
+        beginner: Do not run text as code. For data, use JSON.parse.
+        professional: Remove eval/new Function; use JSON.parse or an explicit lookup table.
+    patterns:
+      - pattern-either:
+          - pattern: eval($X)
+          - pattern: new Function(..., $X)
+      - pattern-not: eval("...")
+      - pattern-not: new Function(..., "...")
+
+  - id: d3a-js-child-process-injection
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      A shell command is built from a variable and run with child_process. If the variable comes
+      from user input, an attacker can run their own commands.
+    metadata:
+      title: Shell command built from a variable
+      category: injection
+      precision: high
+      cwe: ["CWE-78"]
+      owasp: ["A03:2021"]
+      remediation:
+        beginner: >-
+          Use execFile or spawn with an array of arguments, for example
+          execFile("convert", [filename, "out.png"]), instead of building a command string.
+        professional: Use execFile/spawn without a shell and validate inputs against an allowlist.
+    patterns:
+      - pattern-either:
+          - pattern-inside: |
+              $CP = require("child_process")
+              ...
+          - pattern-inside: |
+              $CP = require("node:child_process")
+              ...
+          - pattern-inside: |
+              import * as $CP from "child_process"
+              ...
+          - pattern-inside: |
+              import $CP from "child_process"
+              ...
+          - pattern-inside: |
+              import * as $CP from "node:child_process"
+              ...
+      - pattern-either:
+          - pattern: $CP.$FUNC(`...${$X}...`, ...)
+          - pattern: $CP.$FUNC("..." + $X, ...)
+          - pattern: $CP.$FUNC($X + "...", ...)
+      - metavariable-regex:
+          metavariable: $FUNC
+          regex: ^(exec|execSync)$
+
+  - id: d3a-js-prisma-raw-unsafe
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      $queryRawUnsafe/$executeRawUnsafe is called with a query that is not a fixed string. Values
+      inserted into it are not escaped, which allows SQL injection.
+    metadata:
+      title: Prisma raw query built from a variable
+      category: injection
+      precision: high
+      cwe: ["CWE-89"]
+      owasp: ["A03:2021"]
+      remediation:
+        beginner: >-
+          Use prisma.$queryRaw with a tagged template, for example
+          prisma.$queryRaw`SELECT * FROM "User" WHERE id = ${id}`, which escapes values for you.
+        professional: >-
+          Switch to $queryRaw/$executeRaw tagged templates or Prisma.sql; pass values as
+          parameters to the Unsafe variants and never interpolate them into the string.
+    patterns:
+      - pattern-either:
+          - pattern: $DB.$queryRawUnsafe($Q, ...)
+          - pattern: $DB.$executeRawUnsafe($Q, ...)
+      - pattern-not: $DB.$queryRawUnsafe("...", ...)
+      - pattern-not: $DB.$executeRawUnsafe("...", ...)
+
+  - id: d3a-js-dangerous-html
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      HTML from a variable is inserted into the page without sanitization. If it contains user
+      content, this is cross-site scripting.
+    metadata:
+      title: Unsanitized HTML inserted into the page
+      category: xss
+      precision: medium
+      cwe: ["CWE-79"]
+      owasp: ["A03:2021"]
+      preconditions: ["The HTML can contain content controlled by a user"]
+      remediation:
+        beginner: Render text normally, or sanitize the HTML with DOMPurify before inserting it.
+        professional: Sanitize with a vetted library (DOMPurify) and add a strict CSP.
+    patterns:
+      - pattern-either:
+          - pattern: |
+              <$EL dangerouslySetInnerHTML={{__html: $X}} />
+          - pattern: $NODE.innerHTML = $X
+          - pattern: $NODE.outerHTML = $X
+      - pattern-not: |
+          <$EL dangerouslySetInnerHTML={{__html: "..."}} />
+      - pattern-not: $NODE.innerHTML = "..."
+      - pattern-not: |
+          <$EL dangerouslySetInnerHTML={{__html: DOMPurify.sanitize(...)}} />
+      - pattern-not: $NODE.innerHTML = DOMPurify.sanitize(...)

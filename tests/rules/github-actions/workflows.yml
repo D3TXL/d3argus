@@ -1,0 +1,27 @@
+on:
+  issues:
+    types: [opened]
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      # ruleid: d3a-gha-unpinned-action
+      - uses: some-org/labeler@v2
+      # ok: d3a-gha-unpinned-action
+      - uses: some-org/labeler@3d3c42e5aac5ba805825da76410c181273ba90b1
+      # ok: d3a-gha-unpinned-action
+      - uses: actions/checkout@v4
+      # ok: d3a-gha-unpinned-action
+      - uses: ./local-action
+      # ruleid: d3a-gha-script-injection
+      - run: echo "Triaging ${{ github.event.issue.title }}"
+      # ruleid: d3a-gha-script-injection
+      - run: |
+          echo "Checking out"
+          git checkout "${{ github.head_ref }}"
+      # ok: d3a-gha-script-injection
+      - run: echo "Triaging $TITLE"
+        env:
+          TITLE: ${{ github.event.issue.title }}
+      # ok: d3a-gha-script-injection
+      - run: echo "${{ github.sha }}"

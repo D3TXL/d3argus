@@ -7,4 +7,5 @@
 
 # Test fixtures are intentionally vulnerable sample code; keep them out of language stats.
 tests/fixtures/** linguist-vendored
+tests/rules/** linguist-vendored
 benchmarks/corpus/** linguist-vendored
